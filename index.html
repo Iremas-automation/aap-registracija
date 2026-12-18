@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AAP išdavimo žurnalas</title>
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
   <header>
@@ -40,22 +40,29 @@
       <div class="detail">
         <div id="pick-empty" class="muted">Pasirinkite darbuotoją kairėje.</div>
         <div id="pick-detail" hidden>
-          <h2 id="sel-name"></h2>
-          <p id="sel-meta" class="muted"></p>
-          <form id="form-issue" autocomplete="off">
-            <label class="date">Išdavimo data
-              <input id="issue-date" type="date" required>
-            </label>
-            <table class="lines">
-              <thead><tr><th>AAP</th><th class="num">Kiekis</th><th></th></tr></thead>
-              <tbody id="issue-lines"></tbody>
-            </table>
-            <button type="button" id="btn-add-line" class="secondary">+ Pridėti AAP</button>
-            <div class="actions"><button type="submit">Išduoti</button></div>
-          </form>
-          <h3>Išduota anksčiau</h3>
-          <table class="data"><thead><tr><th>Data</th><th>AAP</th><th class="num">Kiekis</th><th>Išdavė</th></tr></thead>
-            <tbody id="issue-history-body"></tbody></table>
+          <div class="sel-head">
+            <div>
+              <h2 id="sel-name"></h2>
+              <p id="sel-meta" class="muted"></p>
+            </div>
+            <label class="date">Išdavimo data <input id="issue-date" type="date" required form="form-issue"></label>
+          </div>
+          <div class="issue-cols">
+            <form id="form-issue" autocomplete="off">
+              <h3>Pasirinkite AAP</h3>
+              <div id="aap-grid"></div>
+              <div class="issue-bar">
+                <span id="cart-summary" class="muted">Nieko nepasirinkta</span>
+                <button type="button" id="btn-cart-clear" class="secondary">Išvalyti</button>
+                <button type="submit" id="btn-issue">Išduoti</button>
+              </div>
+            </form>
+            <div class="history">
+              <h3>Išduota anksčiau</h3>
+              <table class="data"><thead><tr><th>Data</th><th>AAP</th><th class="num">Kiekis</th><th>Išdavė</th></tr></thead>
+                <tbody id="issue-history-body"></tbody></table>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -116,7 +123,7 @@
   </main>
 
   <script src="vendor/msal-browser.min.js"></script>
-  <script src="config.js?v=6"></script>
-  <script src="app.js?v=6"></script>
+  <script src="config.js?v=7"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>

@@ -16,6 +16,7 @@
     people: [],     // {id, full, vardas, pavarde, skyrius, pareigos}
     aap: [],        // {id, name}
     selectedId: null,
+    cart: {},
     issues: [],     // {id, personId, aapId, date (YYYY-MM-DD), qty, by}
   };
 
@@ -244,7 +245,7 @@
   }
 
   function renderAapOptions() {
-    document.querySelectorAll("#issue-lines select").forEach((s) => { const v = s.value; s.innerHTML = aapOptions(v); });
+    renderCart();
     const cur = $("f-aap").value;
     $("f-aap").innerHTML = `<option value="">Visos</option>` + state.aap.map((a) => `<option value="${a.id}">${esc(a.name)}${a.active ? "" : " (ištrinta)"}</option>`).join("");
     $("f-aap").value = cur;
@@ -324,13 +325,30 @@
       `<tr><td colspan="4" class="muted">Dar nieko neišduota.</td></tr>`;
   }
 
-  function addIssueLine() {
-    const tr = document.createElement("tr");
-    tr.innerHTML = `<td><select required>${aapOptions()}</select></td>
-      <td class="num"><input type="number" min="1" step="1" value="1" required></td>
-      <td><button type="button" class="del" title="Pašalinti eilutę">✕</button></td>`;
-    tr.querySelector(".del").onclick = () => { if ($("issue-lines").children.length > 1) tr.remove(); };
-    $("issue-lines").appendChild(tr);
+  // Pasirinktos AAP: aapId -> kiekis
+  function renderCart() {
+    const cart = state.cart;
+    for (const id of Object.keys(cart)) if (!activeAap().some((a) => a.id === id)) delete cart[id];
+    $("aap-grid").innerHTML = activeAap().map((a) => {
+      const q = cart[a.id] || 0;
+      return `<div class="aap-tile${q ? " on" : ""}" data-tile="${a.id}">
+        <span class="aap-name">${esc(a.name)}</span>
+        <span class="qty">
+          <button type="button" class="step" data-step="-1" data-id="${a.id}" ${q ? "" : "disabled"}>−</button>
+          <input type="number" min="0" step="1" value="${q}" data-qty="${a.id}">
+          <button type="button" class="step" data-step="1" data-id="${a.id}">+</button>
+        </span></div>`;
+    }).join("") || `<p class="muted">AAP sąrašas tuščias. Pridėkite skiltyje „AAP“.</p>`;
+    const items = Object.entries(cart).filter(([, q]) => q > 0);
+    const units = items.reduce((s, [, q]) => s + q, 0);
+    $("cart-summary").textContent = items.length ? `Pasirinkta: ${items.length} poz., ${units} vnt.` : "Nieko nepasirinkta";
+    $("btn-issue").disabled = !items.length;
+  }
+
+  function setQty(id, q) {
+    q = Math.max(0, Math.floor(Number(q) || 0));
+    if (q) state.cart[id] = q; else delete state.cart[id];
+    renderCart();
   }
 
   // ---------- Veiksmai ----------
@@ -339,10 +357,8 @@
     const p = selectedPerson();
     if (!p) return showStatus("Pasirinkite darbuotoją kairėje.", true);
     const date = $("issue-date").value;
-    const lines = [...$("issue-lines").children].map((tr) => ({
-      aapId: tr.querySelector("select").value, qty: Number(tr.querySelector("input").value),
-    }));
-    if (lines.some((l) => !l.aapId || !(l.qty >= 1))) return showStatus("Kiekvienoje eilutėje pasirinkite AAP ir kiekį.", true);
+    const lines = Object.entries(state.cart).filter(([, q]) => q > 0).map(([aapId, qty]) => ({ aapId, qty }));
+    if (!lines.length) return showStatus("Pasirinkite bent vieną AAP.", true);
 
     const btn = e.submitter; btn.disabled = true;
     const I = state.lists.isdavimai.cols;
@@ -357,14 +373,15 @@
         };
         const it = await api(itemsPath("isdavimai"), { method: "POST", body: JSON.stringify(fields) });
         state.issues.push({ id: String(it.Id), personId: p.id, aapId: l.aapId, date, qty: l.qty, by: me() });
+        delete state.cart[l.aapId];
       }
       sortIssues();
-      $("issue-lines").innerHTML = ""; addIssueLine();
       renderAll();
       showStatus(`Išduota: ${p.full}, ${lines.length} poz.`);
     } catch (err) {
+      sortIssues(); renderAll();
       showStatus("Nepavyko išsaugoti: " + err.message, true);
-    } finally { btn.disabled = false; }
+    } finally { renderCart(); }
   }
 
   async function submitPerson(e) {
@@ -495,7 +512,8 @@
     $("form-issue").addEventListener("submit", submitIssue);
     $("form-person").addEventListener("submit", submitPerson);
     $("form-aap").addEventListener("submit", submitAap);
-    $("btn-add-line").onclick = addIssueLine;
+    $("btn-cart-clear").onclick = () => { state.cart = {}; renderCart(); };
+    $("aap-grid").addEventListener("change", (e) => { if (e.target.dataset.qty) setQty(e.target.dataset.qty, e.target.value); });
     $("pick-search").addEventListener("input", renderPicker);
     $("people-search").addEventListener("input", renderPeople);
     ["f-person", "f-dept", "f-aap", "f-from", "f-to"].forEach((id) => $(id).addEventListener("input", renderLog));
@@ -508,7 +526,12 @@
       const t = e.target;
       if (t.dataset.filterPerson !== undefined) { $("f-person").value = t.dataset.filterPerson; renderLog(); }
       const li = t.closest && t.closest("[data-pick]");
-      if (li) { state.selectedId = li.dataset.pick; renderPicker(); renderIssueHistory(); }
+      if (li) { state.selectedId = li.dataset.pick; state.cart = {}; renderPicker(); renderIssueHistory(); renderCart(); }
+      if (t.dataset.step) setQty(t.dataset.id, (state.cart[t.dataset.id] || 0) + Number(t.dataset.step));
+      else if (t.closest && t.closest("[data-tile]") && !t.closest(".qty")) {
+        const id = t.closest("[data-tile]").dataset.tile;
+        setQty(id, (state.cart[id] || 0) + 1);
+      }
       if (t.dataset.showPerson) {
         const p = personById(t.dataset.showPerson);
         ["f-dept", "f-aap", "f-from", "f-to"].forEach((id) => ($(id).value = ""));
@@ -520,7 +543,7 @@
       if (t.dataset.delAap) deleteAap(t.dataset.delAap);
     });
     $("issue-date").value = today();
-    addIssueLine();
+    renderCart();
   }
 
   // ---------- Paleidimas ----------

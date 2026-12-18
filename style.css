@@ -121,3 +121,27 @@ label.date { max-width: 200px; }
 }
 [hidden] { display: none !important; }
 td.row-actions { white-space: nowrap; text-align: right; }
+
+/* Išdavimo forma */
+.sel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; border-bottom: 1px solid var(--line); padding-bottom: .6rem; }
+.sel-head label.date { flex-direction: row; align-items: center; gap: .5rem; white-space: nowrap; max-width: none; }
+.issue-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); gap: 1.5rem; }
+.issue-cols h3 { margin-top: .9rem; }
+#aap-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .5rem; }
+.aap-tile {
+  display: flex; flex-direction: column; justify-content: space-between; gap: .5rem; min-height: 86px;
+  border: 1px solid var(--line); border-radius: 8px; padding: .6rem .7rem; cursor: pointer; background: #fff; user-select: none;
+}
+.aap-tile:hover { border-color: var(--accent); }
+.aap-tile.on { border-color: var(--accent); background: #eef5fc; box-shadow: inset 0 0 0 1px var(--accent); }
+.aap-name { font-weight: 600; line-height: 1.25; }
+.qty { display: flex; align-items: center; gap: .3rem; }
+.qty input { width: 52px; text-align: center; padding: .3rem; -moz-appearance: textfield; }
+.qty input::-webkit-inner-spin-button { -webkit-appearance: none; }
+button.step { width: 32px; height: 32px; padding: 0; font-size: 1.1rem; line-height: 1; background: #fff; color: var(--accent); }
+button.step:hover:not(:disabled) { background: #eef5fc; }
+.issue-bar { display: flex; align-items: center; gap: .6rem; margin-top: .9rem; padding: .6rem .7rem; background: #f8fafc; border: 1px solid var(--line); border-radius: 8px; }
+.issue-bar #cart-summary { flex: 1; }
+.history table { margin-top: 0; }
+@media (max-width: 1200px) { .issue-cols { grid-template-columns: 1fr; } }
+.history td:first-child, #log-body td:first-child { white-space: nowrap; }
