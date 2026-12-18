@@ -17,6 +17,7 @@
     aap: [],        // {id, name}
     selectedId: null,
     cart: {},
+    extra: new Set(),   // ne mėgstamos AAP, pridėtos iš paieškos
     issues: [],     // {id, personId, aapId, date (YYYY-MM-DD), qty, by}
   };
 
@@ -121,6 +122,10 @@
       const mapped = cols.map((c) => ({ name: c.InternalName, displayName: c.Title }));
       state.lists[key].cols = resolveCols(mapped, wanted[key]);
       if (key !== "isdavimai") state.lists[key].cols.Aktyvus = await ensureActiveColumn(key, mapped);
+      if (key === "aap") {
+        const fav = mapped.find((x) => x.name === "Megstama" || /^m[eė]gstama$/i.test(x.displayName || ""));
+        state.lists.aap.cols.Megstama = fav ? fav.name : null;
+      }
     }
   }
 
@@ -174,7 +179,10 @@
         active: isActive(it, P.Aktyvus),
       };
     }).sort((a, b) => a.full.localeCompare(b.full, "lt"));
-    state.aap = aap.map((it) => ({ id: String(it.Id), name: it[A.Pavadinimas] || it.Title || "", active: isActive(it, A.Aktyvus) }))
+    state.aap = aap.map((it) => ({
+      id: String(it.Id), name: it[A.Pavadinimas] || it.Title || "", active: isActive(it, A.Aktyvus),
+      fav: A.Megstama ? it[A.Megstama] === true : localFavs().includes(String(it.Id)),
+    }))
       .sort((a, b) => a.name.localeCompare(b.name, "lt"));
     state.issues = issues.map(issueFromItem);
     // Peržvalgos stulpeliai SharePoint'e rodo Title, todėl jį užpildome, jei tuščias.
@@ -267,9 +275,11 @@
   function renderAap() {
     const totals = {};
     state.issues.forEach((i) => (totals[i.aapId] = (totals[i.aapId] || 0) + i.qty));
-    $("aap-body").innerHTML = activeAap().map((a) => `<tr><td>${esc(a.name)}</td><td class="num">${totals[a.id] || 0}</td>
+    $("aap-body").innerHTML = activeAap().map((a) => `<tr>
+        <td class="star-cell"><button type="button" class="star${a.fav ? " on" : ""}" data-fav="${a.id}" title="Mėgstama">${a.fav ? "★" : "☆"}</button></td>
+        <td>${esc(a.name)}</td><td class="num">${totals[a.id] || 0}</td>
         <td class="row-actions"><button class="del" title="Ištrinti AAP" data-del-aap="${a.id}">✕</button></td></tr>`).join("") ||
-      `<tr><td colspan="3" class="muted">Nėra AAP.</td></tr>`;
+      `<tr><td colspan="4" class="muted">Nėra AAP.</td></tr>`;
   }
 
   function filteredIssues() {
@@ -326,23 +336,72 @@
   }
 
   // Pasirinktos AAP: aapId -> kiekis
+  // Mėgstamos AAP: SharePoint stulpelis „Megstama“ (bendra visiems), jei jo nėra – šios naršyklės atmintis.
+  const FAV_KEY = "aap-megstamos";
+  const localFavs = () => { try { return JSON.parse(localStorage.getItem(FAV_KEY)) || []; } catch { return []; } };
+
+  async function toggleFav(id) {
+    const a = aapById(id);
+    if (!a) return;
+    const col = state.lists.aap.cols.Megstama;
+    const fav = !a.fav;
+    if (col) {
+      try {
+        await api(itemsPath("aap") + `(${Number(id)})`, {
+          method: "POST", headers: { "X-HTTP-Method": "MERGE", "IF-MATCH": "*" }, body: JSON.stringify({ [col]: fav }),
+        });
+      } catch (err) { return showStatus("Nepavyko pakeisti: " + err.message, true); }
+    } else {
+      const set = new Set(localFavs());
+      fav ? set.add(id) : set.delete(id);
+      localStorage.setItem(FAV_KEY, JSON.stringify([...set]));
+    }
+    a.fav = fav;
+    if (!fav && state.cart[id]) state.extra.add(id);
+    renderCart();
+    renderAap();
+  }
+
   function renderCart() {
     const cart = state.cart;
     for (const id of Object.keys(cart)) if (!activeAap().some((a) => a.id === id)) delete cart[id];
-    $("aap-grid").innerHTML = activeAap().map((a) => {
+    const shown = activeAap().filter((a) => a.fav || state.extra.has(a.id) || cart[a.id]);
+    $("aap-grid").innerHTML = shown.map((a) => {
       const q = cart[a.id] || 0;
       return `<div class="aap-tile${q ? " on" : ""}" data-tile="${a.id}">
-        <span class="aap-name">${esc(a.name)}</span>
+        <span class="tile-top"><span class="aap-name">${esc(a.name)}</span>
+          <button type="button" class="star${a.fav ? " on" : ""}" data-fav="${a.id}" title="${a.fav ? "Pašalinti iš mėgstamų" : "Pridėti prie mėgstamų"}">${a.fav ? "★" : "☆"}</button></span>
         <span class="qty">
           <button type="button" class="step" data-step="-1" data-id="${a.id}" ${q ? "" : "disabled"}>−</button>
           <input type="number" min="0" step="1" value="${q}" data-qty="${a.id}">
           <button type="button" class="step" data-step="1" data-id="${a.id}">+</button>
         </span></div>`;
-    }).join("") || `<p class="muted">AAP sąrašas tuščias. Pridėkite skiltyje „AAP“.</p>`;
+    }).join("") || `<p class="muted">${activeAap().length ? "Mėgstamų AAP dar nėra. Raskite AAP paieškoje žemiau ir pažymėkite ☆." : "AAP sąrašas tuščias. Pridėkite skiltyje „AAP“."}</p>`;
     const items = Object.entries(cart).filter(([, q]) => q > 0);
     const units = items.reduce((s, [, q]) => s + q, 0);
     $("cart-summary").textContent = items.length ? `Pasirinkta: ${items.length} poz., ${units} vnt.` : "Nieko nepasirinkta";
     $("btn-issue").disabled = !items.length;
+    renderSuggest();
+  }
+
+  // Paieška tarp visų AAP
+  function suggestMatches() {
+    const q = $("aap-search").value.trim().toLowerCase();
+    return activeAap().filter((a) => !q || a.name.toLowerCase().includes(q));
+  }
+  function renderSuggest() {
+    const box = $("aap-suggest");
+    if (document.activeElement !== $("aap-search")) { box.hidden = true; return; }
+    const list = suggestMatches().slice(0, 60);
+    box.innerHTML = list.map((a) => `<li data-suggest="${a.id}">${esc(a.name)}${a.fav ? ' <span class="muted">★</span>' : ""}${state.cart[a.id] ? ` <span class="muted">(${state.cart[a.id]} pasirinkta)</span>` : ""}</li>`).join("") ||
+      `<li class="none">Nerasta</li>`;
+    box.hidden = false;
+  }
+  function pickSuggest(id) {
+    state.extra.add(id);
+    $("aap-search").value = "";
+    $("aap-search").blur();
+    setQty(id, (state.cart[id] || 0) + 1);
   }
 
   function setQty(id, q) {
@@ -512,7 +571,18 @@
     $("form-issue").addEventListener("submit", submitIssue);
     $("form-person").addEventListener("submit", submitPerson);
     $("form-aap").addEventListener("submit", submitAap);
-    $("btn-cart-clear").onclick = () => { state.cart = {}; renderCart(); };
+    $("btn-cart-clear").onclick = () => { state.cart = {}; state.extra.clear(); renderCart(); };
+    $("aap-search").addEventListener("input", renderSuggest);
+    $("aap-search").addEventListener("focus", renderSuggest);
+    $("aap-search").addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== $("aap-search")) $("aap-suggest").hidden = true; }, 150));
+    $("aap-search").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); const m = suggestMatches()[0]; if (m) pickSuggest(m.id); }
+      if (e.key === "Escape") $("aap-search").blur();
+    });
+    $("aap-suggest").addEventListener("mousedown", (e) => {
+      const li = e.target.closest("[data-suggest]");
+      if (li) { e.preventDefault(); pickSuggest(li.dataset.suggest); }
+    });
     $("aap-grid").addEventListener("change", (e) => { if (e.target.dataset.qty) setQty(e.target.dataset.qty, e.target.value); });
     $("pick-search").addEventListener("input", renderPicker);
     $("people-search").addEventListener("input", renderPeople);
@@ -526,9 +596,10 @@
       const t = e.target;
       if (t.dataset.filterPerson !== undefined) { $("f-person").value = t.dataset.filterPerson; renderLog(); }
       const li = t.closest && t.closest("[data-pick]");
-      if (li) { state.selectedId = li.dataset.pick; state.cart = {}; renderPicker(); renderIssueHistory(); renderCart(); }
-      if (t.dataset.step) setQty(t.dataset.id, (state.cart[t.dataset.id] || 0) + Number(t.dataset.step));
-      else if (t.closest && t.closest("[data-tile]") && !t.closest(".qty")) {
+      if (li) { state.selectedId = li.dataset.pick; state.cart = {}; state.extra.clear(); renderPicker(); renderIssueHistory(); renderCart(); }
+      if (t.dataset.fav) toggleFav(t.dataset.fav);
+      else if (t.dataset.step) setQty(t.dataset.id, (state.cart[t.dataset.id] || 0) + Number(t.dataset.step));
+      else if (t.closest && t.closest("[data-tile]") && !t.closest(".qty") && !t.closest(".star")) {
         const id = t.closest("[data-tile]").dataset.tile;
         setQty(id, (state.cart[id] || 0) + 1);
       }

@@ -145,3 +145,20 @@ button.step:hover:not(:disabled) { background: #eef5fc; }
 .history table { margin-top: 0; }
 @media (max-width: 1200px) { .issue-cols { grid-template-columns: 1fr; } }
 .history td:first-child, #log-body td:first-child { white-space: nowrap; }
+
+/* Mėgstamos AAP ir paieška */
+.tile-top { display: flex; justify-content: space-between; align-items: flex-start; gap: .4rem; }
+button.star { background: none; border: 0; padding: 0 .1rem; font-size: 1.25rem; line-height: 1; color: #9aa4b1; font-weight: 400; }
+button.star:hover { background: none; color: #d4a106; }
+button.star.on { color: #e0a800; }
+td.star-cell { width: 2rem; }
+.aap-search-wrap { position: relative; margin-top: .6rem; }
+#aap-search { width: 100%; }
+#aap-suggest {
+  position: absolute; z-index: 10; left: 0; right: 0; top: calc(100% + 2px); margin: 0; padding: .25rem 0; list-style: none;
+  background: #fff; border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.12);
+  max-height: 320px; overflow-y: auto;
+}
+#aap-suggest li { padding: .45rem .7rem; cursor: pointer; }
+#aap-suggest li:hover { background: #eef5fc; }
+#aap-suggest li.none { color: var(--muted); cursor: default; }

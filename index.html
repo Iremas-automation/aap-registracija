@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AAP išdavimo žurnalas</title>
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <header>
@@ -49,8 +49,12 @@
           </div>
           <div class="issue-cols">
             <form id="form-issue" autocomplete="off">
-              <h3>Pasirinkite AAP</h3>
+              <h3>Mėgstamos AAP</h3>
               <div id="aap-grid"></div>
+              <div class="aap-search-wrap">
+                <input id="aap-search" type="search" placeholder="Ieškoti kitos AAP sąraše…" autocomplete="off">
+                <ul id="aap-suggest" hidden></ul>
+              </div>
               <div class="issue-bar">
                 <span id="cart-summary" class="muted">Nieko nepasirinkta</span>
                 <button type="button" id="btn-cart-clear" class="secondary">Išvalyti</button>
@@ -115,7 +119,7 @@
       </form>
       <h2>AAP sąrašas</h2>
       <table class="data">
-        <thead><tr><th>Pavadinimas</th><th class="num">Išduota vnt.</th><th></th></tr></thead>
+        <thead><tr><th title="Mėgstama">★</th><th>Pavadinimas</th><th class="num">Išduota vnt.</th><th></th></tr></thead>
         <tbody id="aap-body"></tbody>
       </table>
     </section>
@@ -123,7 +127,7 @@
   </main>
 
   <script src="vendor/msal-browser.min.js"></script>
-  <script src="config.js?v=7"></script>
-  <script src="app.js?v=7"></script>
+  <script src="config.js?v=8"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>
