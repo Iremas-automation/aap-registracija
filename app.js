@@ -328,9 +328,8 @@
       return `<tr><td>${i.date}</td>
         <td><button class="link" data-filter-person="${esc(i.personId)}">${esc(p.full)}</button></td>
         <td>${esc(p.imone)}</td><td>${esc(p.skyrius)}</td><td>${esc(p.pareigos)}</td><td>${esc(a.name)}</td>
-        <td class="num">${i.qty}</td><td>${esc(i.by)}</td>
-        <td><button class="del" title="Ištrinti įrašą" data-del-issue="${i.id}">✕</button></td></tr>`;
-    }).join("") || `<tr><td colspan="9" class="muted">Įrašų nerasta.</td></tr>`;
+        <td class="num">${i.qty}</td><td>${esc(i.by)}</td></tr>`;
+    }).join("") || `<tr><td colspan="8" class="muted">Įrašų nerasta.</td></tr>`;
   }
 
   function selectedPerson() {
@@ -558,21 +557,6 @@
     setActive("aap", a, false);
   }
 
-  async function deleteIssue(id) {
-    const i = state.issues.find((x) => x.id === id);
-    if (!i) return;
-    const p = personById(i.personId) || {}, a = aapById(i.aapId) || {};
-    if (!confirm(`Ištrinti įrašą: ${i.date}, ${p.full}, ${a.name}, ${i.qty} vnt.?`)) return;
-    try {
-      await api(itemsPath("isdavimai") + `(${Number(id)})`, { method: "POST", headers: { "X-HTTP-Method": "DELETE", "IF-MATCH": "*" } });
-      state.issues = state.issues.filter((x) => x.id !== id);
-      renderAll();
-      showStatus("Įrašas ištrintas.");
-    } catch (err) {
-      showStatus("Nepavyko ištrinti: " + err.message, true);
-    }
-  }
-
   function exportCsv() {
     const head = ["Data", "Vardas, pavardė", "Įmonė", "Skyrius", "Pareigos", "AAP", "Kiekis", "Išdavė"];
     const rows = filteredIssues().map((i) => {
@@ -644,7 +628,6 @@
         $("f-person").value = p ? p.id : "";
         switchTab("zurnalas"); renderLog();
       }
-      if (t.dataset.delIssue) deleteIssue(t.dataset.delIssue);
       if (t.dataset.delPerson) deletePerson(t.dataset.delPerson);
       if (t.dataset.restorePerson) {
         const p = personById(t.dataset.restorePerson);

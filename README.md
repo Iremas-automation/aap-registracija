@@ -5,7 +5,7 @@ Paprastas web puslapis sandėliui: subrangovų darbuotojams išduodamų asmenini
 Galimybės:
 
 - **Išdavimas**: pasirinkti darbuotoją, vienu kartu išduoti kelias AAP su kiekiais, matyti, kas jam anksčiau išduota.
-- **Žurnalas**: filtrai pagal darbuotoją, skyrių, AAP ir laikotarpį, eksportas į CSV (atsidaro Excel), klaidingo įrašo trynimas.
+- **Žurnalas**: filtrai pagal darbuotoją, skyrių, AAP ir laikotarpį, eksportas į CSV (atsidaro Excel). Išdavimų įrašų per puslapį ištrinti negalima.
 - **Darbuotojai** ir **AAP**: naujų įrašų pridėjimas.
 - **Mėgstamos AAP** (★): išdavimo skiltyje kortelėmis rodomos tik jos, kitos randamos paieškoje. Jei sąraše `AAP` yra Taip/Ne stulpelis `Megstama`, žvaigždutės bendros visiems; jei ne, saugomos tik toje naršyklėje.
 - **Trynimas**: darbuotojai ir AAP pažymimi neaktyviais (Taip/Ne stulpelis `Aktyvus`, numatytoji reikšmė Taip), žurnalo istorija lieka.
