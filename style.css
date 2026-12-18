@@ -202,3 +202,6 @@ button.step:hover:not(:disabled) { background: var(--accent-soft); border-color:
 input:focus, select:focus { outline-color: var(--accent); }
 th { text-transform: uppercase; letter-spacing: .06em; font-size: .7rem; }
 #status { background: #e8f3ec; }
+.people-tools { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+label.check { flex-direction: row; align-items: center; gap: .4rem; font-size: .9rem; color: var(--text); cursor: pointer; }
+tr.inactive td { color: var(--muted); }

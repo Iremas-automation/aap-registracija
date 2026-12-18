@@ -4,13 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AAP išdavimo žurnalas</title>
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
   <header>
     <h1><span class="eyebrow">Iremas sandėlis</span><span class="sep"></span>AAP išdavimo žurnalas</h1>
     <div id="user-box">
       <span id="user-name"></span>
+      <button id="btn-reload" class="secondary" hidden title="Iš naujo įkelti duomenis iš SharePoint">⟳ Atnaujinti</button>
       <button id="btn-login" class="secondary" hidden>Prisijungti</button>
       <button id="btn-logout" class="secondary" hidden>Atsijungti</button>
     </div>
@@ -107,7 +108,10 @@
         <div class="actions"><button type="submit">Pridėti</button></div>
       </form>
       <h2>Darbuotojai</h2>
-      <input id="people-search" type="search" placeholder="Paieška">
+      <div class="people-tools">
+        <input id="people-search" type="search" placeholder="Paieška">
+        <label class="check"><input type="checkbox" id="people-show-deleted"> Rodyti ištrintus (<span id="people-deleted-count">0</span>)</label>
+      </div>
       <table class="data">
         <thead><tr><th>Vardas, pavardė</th><th>Įmonė</th><th>Skyrius</th><th>Pareigos</th><th class="num">Išdavimų</th><th></th></tr></thead>
         <tbody id="people-body"></tbody>
@@ -131,7 +135,7 @@
   </main>
 
   <script src="vendor/msal-browser.min.js"></script>
-  <script src="config.js?v=10"></script>
-  <script src="app.js?v=10"></script>
+  <script src="config.js?v=11"></script>
+  <script src="app.js?v=11"></script>
 </body>
 </html>

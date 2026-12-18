@@ -279,8 +279,14 @@
     const q = $("people-search").value.trim().toLowerCase();
     const counts = {};
     state.issues.forEach((i) => (counts[i.personId] = (counts[i.personId] || 0) + 1));
-    const rows = activePeople().filter((p) => !q || personLabel(p).toLowerCase().includes(q));
-    $("people-body").innerHTML = rows.map((p) => `<tr>
+    const showDel = $("people-show-deleted").checked;
+    const nDel = state.people.filter((p) => !p.active).length;
+    $("people-deleted-count").textContent = nDel;
+    const rows = (showDel ? state.people : activePeople()).filter((p) => !q || personLabel(p).toLowerCase().includes(q));
+    $("people-body").innerHTML = rows.map((p) => !p.active ? `<tr class="inactive">
+        <td>${esc(p.full)} <span class="muted">(ištrintas)</span></td><td>${esc(p.imone)}</td><td>${esc(p.skyrius)}</td><td>${esc(p.pareigos)}</td>
+        <td class="num">${counts[p.id] || 0}</td>
+        <td class="row-actions"><button class="link" data-restore-person="${p.id}">Grąžinti</button></td></tr>` : `<tr>
         <td>${esc(p.full)}</td><td>${esc(p.imone)}</td><td>${esc(p.skyrius)}</td><td>${esc(p.pareigos)}</td>
         <td class="num">${counts[p.id] || 0}</td>
         <td class="row-actions"><button class="link" data-show-person="${p.id}">Rodyti išdavimus</button>
@@ -607,6 +613,13 @@
     $("aap-grid").addEventListener("change", (e) => { if (e.target.dataset.qty) setQty(e.target.dataset.qty, e.target.value); });
     $("pick-search").addEventListener("input", renderPicker);
     $("people-search").addEventListener("input", renderPeople);
+    $("people-show-deleted").addEventListener("change", renderPeople);
+    $("btn-reload").onclick = async () => {
+      $("btn-reload").disabled = true;
+      try { await loadAll(); renderAll(); showStatus("Duomenys atnaujinti."); }
+      catch (err) { showStatus("Klaida: " + err.message, true); }
+      finally { $("btn-reload").disabled = false; }
+    };
     ["f-person", "f-company", "f-dept", "f-aap", "f-from", "f-to"].forEach((id) => $(id).addEventListener("input", renderLog));
     $("pick-company").addEventListener("input", renderPicker);
     $("btn-clear-filters").onclick = () => {
@@ -633,6 +646,10 @@
       }
       if (t.dataset.delIssue) deleteIssue(t.dataset.delIssue);
       if (t.dataset.delPerson) deletePerson(t.dataset.delPerson);
+      if (t.dataset.restorePerson) {
+        const p = personById(t.dataset.restorePerson);
+        if (p && confirm(`Grąžinti darbuotoją „${p.full}“ į aktyvius?`)) setActive("darbuotojai", p, true);
+      }
       if (t.dataset.delAap) deleteAap(t.dataset.delAap);
     });
     $("issue-date").value = today();
@@ -655,6 +672,7 @@
     msalApp.setActiveAccount(account);
     $("user-name").textContent = account.name || account.username;
     $("btn-logout").hidden = false;
+    $("btn-reload").hidden = false;
     $("app-view").hidden = false;
     bindUi();
     showStatus("Įkeliami duomenys…");
