@@ -2,9 +2,9 @@
 // Šios reikšmės nėra slaptos: Client ID ir Tenant ID gali matyti bet kas, kas atidaro puslapį.
 window.AAP_CONFIG = {
   // Entra ID programėlės „Application (client) ID“
-  clientId: "00000000-0000-0000-0000-000000000000",
+  clientId: "d1cbc85d-a0c1-4196-b870-602301005073",
   // Entra ID „Directory (tenant) ID“
-  tenantId: "00000000-0000-0000-0000-000000000000",
+  tenantId: "f300c84f-87f0-4d9e-8284-1e36dbe06fbe",
 
   // SharePoint svetainė, kurioje yra sąrašai.
   // Pvz. jei svetainės adresas https://imone.sharepoint.com/sites/Sandelis :
