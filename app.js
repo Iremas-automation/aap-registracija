@@ -122,6 +122,10 @@
       const mapped = cols.map((c) => ({ name: c.InternalName, displayName: c.Title }));
       state.lists[key].cols = resolveCols(mapped, wanted[key]);
       if (key !== "isdavimai") state.lists[key].cols.Aktyvus = await ensureActiveColumn(key, mapped);
+      if (key === "darbuotojai") {
+        const c = mapped.find((x) => x.name === "Imone" || /^[iį]mon[eė]$/i.test(x.displayName || ""));
+        state.lists.darbuotojai.cols.Imone = c ? c.name : null;
+      }
       if (key === "aap") {
         const fav = mapped.find((x) => x.name === "Megstama" || /^m[eė]gstama$/i.test(x.displayName || ""));
         state.lists.aap.cols.Megstama = fav ? fav.name : null;
@@ -176,6 +180,7 @@
         id: String(it.Id), vardas, pavarde,
         full: f[P.PilnasVardas] || `${vardas} ${pavarde}`.trim(),
         skyrius: f[P.Skyrius] || "", pareigos: f[P.Pareigos] || "",
+        imone: (P.Imone && f[P.Imone]) || "",
         active: isActive(it, P.Aktyvus),
       };
     }).sort((a, b) => a.full.localeCompare(b.full, "lt"));
@@ -221,7 +226,14 @@
   const activeAap = () => state.aap.filter((a) => a.active);
   const personById = (id) => state.people.find((p) => p.id === id);
   const aapById = (id) => state.aap.find((a) => a.id === id);
-  const personLabel = (p) => [p.full, p.skyrius, p.pareigos].filter(Boolean).join(" – ");
+  const personLabel = (p) => [p.full, p.imone, p.skyrius, p.pareigos].filter(Boolean).join(" – ");
+  const personMeta = (p) => [p.imone, p.skyrius, p.pareigos].filter(Boolean).join(" · ");
+  const uniq = (arr) => [...new Set(arr.filter(Boolean))].sort((a, b) => a.localeCompare(b, "lt"));
+  function fillSelect(id, values, allLabel) {
+    const el = $(id), cur = el.value;
+    el.innerHTML = `<option value="">${allLabel}</option>` + values.map((v) => `<option>${esc(v)}</option>`).join("");
+    el.value = values.includes(cur) ? cur : "";
+  }
 
   // ---------- Atvaizdavimas ----------
   function renderAll() {
@@ -238,6 +250,10 @@
     const curP = $("f-person").value;
     $("f-person").innerHTML = `<option value="">Visi</option>` + state.people.map((p) => `<option value="${p.id}">${esc(personLabel(p))}${p.active ? "" : " (ištrintas)"}</option>`).join("");
     $("f-person").value = curP;
+    const companies = uniq(state.people.map((p) => p.imone));
+    $("dl-companies").innerHTML = companies.map((d) => `<option value="${esc(d)}">`).join("");
+    fillSelect("f-company", companies, "Visos");
+    fillSelect("pick-company", uniq(activePeople().map((p) => p.imone)), "Visos įmonės");
     const depts = [...new Set(state.people.map((p) => p.skyrius).filter(Boolean))].sort((a, b) => a.localeCompare(b, "lt"));
     const positions = [...new Set(state.people.map((p) => p.pareigos).filter(Boolean))].sort((a, b) => a.localeCompare(b, "lt"));
     $("dl-depts").innerHTML = depts.map((d) => `<option value="${esc(d)}">`).join("");
@@ -265,11 +281,11 @@
     state.issues.forEach((i) => (counts[i.personId] = (counts[i.personId] || 0) + 1));
     const rows = activePeople().filter((p) => !q || personLabel(p).toLowerCase().includes(q));
     $("people-body").innerHTML = rows.map((p) => `<tr>
-        <td>${esc(p.full)}</td><td>${esc(p.skyrius)}</td><td>${esc(p.pareigos)}</td>
+        <td>${esc(p.full)}</td><td>${esc(p.imone)}</td><td>${esc(p.skyrius)}</td><td>${esc(p.pareigos)}</td>
         <td class="num">${counts[p.id] || 0}</td>
         <td class="row-actions"><button class="link" data-show-person="${p.id}">Rodyti išdavimus</button>
           <button class="del" title="Ištrinti darbuotoją" data-del-person="${p.id}">✕</button></td></tr>`).join("") ||
-      `<tr><td colspan="5" class="muted">Nėra darbuotojų.</td></tr>`;
+      `<tr><td colspan="6" class="muted">Nėra darbuotojų.</td></tr>`;
   }
 
   function renderAap() {
@@ -284,11 +300,12 @@
 
   function filteredIssues() {
     const person = $("f-person").value;
-    const dept = $("f-dept").value, aap = $("f-aap").value, from = $("f-from").value, to = $("f-to").value;
+    const dept = $("f-dept").value, company = $("f-company").value, aap = $("f-aap").value, from = $("f-from").value, to = $("f-to").value;
     return state.issues.filter((i) => {
       const p = personById(i.personId) || {};
       if (person && i.personId !== person) return false;
       if (dept && p.skyrius !== dept) return false;
+      if (company && p.imone !== company) return false;
       if (aap && i.aapId !== aap) return false;
       if (from && i.date < from) return false;
       if (to && i.date > to) return false;
@@ -304,10 +321,10 @@
       const p = personById(i.personId) || { full: "(ištrintas)" }, a = aapById(i.aapId) || { name: "(ištrinta)" };
       return `<tr><td>${i.date}</td>
         <td><button class="link" data-filter-person="${esc(i.personId)}">${esc(p.full)}</button></td>
-        <td>${esc(p.skyrius)}</td><td>${esc(p.pareigos)}</td><td>${esc(a.name)}</td>
+        <td>${esc(p.imone)}</td><td>${esc(p.skyrius)}</td><td>${esc(p.pareigos)}</td><td>${esc(a.name)}</td>
         <td class="num">${i.qty}</td><td>${esc(i.by)}</td>
         <td><button class="del" title="Ištrinti įrašą" data-del-issue="${i.id}">✕</button></td></tr>`;
-    }).join("") || `<tr><td colspan="8" class="muted">Įrašų nerasta.</td></tr>`;
+    }).join("") || `<tr><td colspan="9" class="muted">Įrašų nerasta.</td></tr>`;
   }
 
   function selectedPerson() {
@@ -317,9 +334,10 @@
 
   function renderPicker() {
     const q = $("pick-search").value.trim().toLowerCase();
-    const rows = activePeople().filter((p) => !q || personLabel(p).toLowerCase().includes(q));
+    const company = $("pick-company").value;
+    const rows = activePeople().filter((p) => (!q || personLabel(p).toLowerCase().includes(q)) && (!company || p.imone === company));
     $("pick-list").innerHTML = rows.map((p) => `<li data-pick="${p.id}" class="${p.id === state.selectedId ? "active" : ""}">
-        <strong>${esc(p.full)}</strong><span>${esc([p.skyrius, p.pareigos].filter(Boolean).join(" · "))}</span></li>`).join("") ||
+        <strong>${esc(p.full)}</strong><span>${esc(personMeta(p))}</span></li>`).join("") ||
       `<li class="none">Nerasta. Naują darbuotoją pridėkite skiltyje „Darbuotojai“.</li>`;
   }
 
@@ -329,7 +347,7 @@
     $("pick-detail").hidden = !p;
     if (!p) return;
     $("sel-name").textContent = p.full;
-    $("sel-meta").textContent = [p.skyrius, p.pareigos].filter(Boolean).join(" · ") || " ";
+    $("sel-meta").textContent = personMeta(p) || " ";
     const rows = state.issues.filter((i) => i.personId === p.id);
     $("issue-history-body").innerHTML = rows.map((i) => `<tr><td>${i.date}</td><td>${esc((aapById(i.aapId) || {}).name)}</td><td class="num">${i.qty}</td><td>${esc(i.by)}</td></tr>`).join("") ||
       `<tr><td colspan="4" class="muted">Dar nieko neišduota.</td></tr>`;
@@ -448,7 +466,9 @@
     const f = new FormData(e.target);
     const vardas = f.get("vardas").trim(), pavarde = f.get("pavarde").trim();
     const full = `${vardas} ${pavarde}`;
-    const skyrius = f.get("skyrius").trim(), pareigos = f.get("pareigos").trim();
+    const skyrius = f.get("skyrius").trim(), pareigos = f.get("pareigos").trim(), imone = f.get("imone").trim();
+    const P0 = state.lists.darbuotojai.cols;
+    if (imone && !P0.Imone) return showStatus("Sąraše „Darbuotojai“ nėra stulpelio „Imone“. Pridėkite jį SharePoint'e (Single line of text) ir perkraukite puslapį.", true);
     const same = state.people.filter((p) => p.full.toLowerCase() === full.toLowerCase());
     const deleted = same.find((p) => !p.active);
     if (deleted && !same.some((p) => p.active) &&
@@ -456,13 +476,14 @@
       return setActive("darbuotojai", deleted, true, e.target);
     }
     if (same.some((p) => p.active) && !confirm(`Darbuotojas „${full}“ jau yra. Vis tiek pridėti dar vieną?`)) return;
-    if (!confirm(`Pridėti darbuotoją?\n\n${full}\nSkyrius: ${skyrius || "–"}\nPareigos: ${pareigos || "–"}`)) return;
+    if (!confirm(`Pridėti darbuotoją?\n\n${full}\nĮmonė: ${imone || "–"}\nSkyrius: ${skyrius || "–"}\nPareigos: ${pareigos || "–"}`)) return;
     const P = state.lists.darbuotojai.cols;
     const fields = { Title: full, [P.PilnasVardas]: full, [P.Vardas]: vardas, [P.Pavarde]: pavarde, [P.Skyrius]: skyrius, [P.Pareigos]: pareigos };
+    if (P.Imone) fields[P.Imone] = imone;
     const btn = e.submitter; btn.disabled = true;
     try {
       const it = await api(itemsPath("darbuotojai"), { method: "POST", body: JSON.stringify(fields) });
-      state.people.push({ id: String(it.Id), full, vardas, pavarde, skyrius, pareigos, active: true });
+      state.people.push({ id: String(it.Id), full, vardas, pavarde, skyrius, pareigos, imone, active: true });
       state.people.sort((a, b) => a.full.localeCompare(b.full, "lt"));
       e.target.reset();
       renderAll();
@@ -547,10 +568,10 @@
   }
 
   function exportCsv() {
-    const head = ["Data", "Vardas, pavardė", "Skyrius", "Pareigos", "AAP", "Kiekis", "Išdavė"];
+    const head = ["Data", "Vardas, pavardė", "Įmonė", "Skyrius", "Pareigos", "AAP", "Kiekis", "Išdavė"];
     const rows = filteredIssues().map((i) => {
       const p = personById(i.personId) || {}, a = aapById(i.aapId) || {};
-      return [i.date, p.full, p.skyrius, p.pareigos, a.name, i.qty, i.by];
+      return [i.date, p.full, p.imone, p.skyrius, p.pareigos, a.name, i.qty, i.by];
     });
     const csv = [head, ...rows].map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
     const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
@@ -586,9 +607,10 @@
     $("aap-grid").addEventListener("change", (e) => { if (e.target.dataset.qty) setQty(e.target.dataset.qty, e.target.value); });
     $("pick-search").addEventListener("input", renderPicker);
     $("people-search").addEventListener("input", renderPeople);
-    ["f-person", "f-dept", "f-aap", "f-from", "f-to"].forEach((id) => $(id).addEventListener("input", renderLog));
+    ["f-person", "f-company", "f-dept", "f-aap", "f-from", "f-to"].forEach((id) => $(id).addEventListener("input", renderLog));
+    $("pick-company").addEventListener("input", renderPicker);
     $("btn-clear-filters").onclick = () => {
-      ["f-person", "f-dept", "f-aap", "f-from", "f-to"].forEach((id) => ($(id).value = ""));
+      ["f-person", "f-company", "f-dept", "f-aap", "f-from", "f-to"].forEach((id) => ($(id).value = ""));
       renderLog();
     };
     $("btn-export").onclick = exportCsv;
@@ -605,7 +627,7 @@
       }
       if (t.dataset.showPerson) {
         const p = personById(t.dataset.showPerson);
-        ["f-dept", "f-aap", "f-from", "f-to"].forEach((id) => ($(id).value = ""));
+        ["f-company", "f-dept", "f-aap", "f-from", "f-to"].forEach((id) => ($(id).value = ""));
         $("f-person").value = p ? p.id : "";
         switchTab("zurnalas"); renderLog();
       }

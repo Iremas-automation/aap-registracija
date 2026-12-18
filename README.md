@@ -19,8 +19,8 @@ Sukurkite tris sąrašus pagal Excel šabloną `AAP_sarasu_sablonas.xlsx` (instr
 
 | Sąrašas | Stulpeliai (vidiniai pavadinimai) |
 |---|---|
-| `Darbuotojai` | PilnasVardas, Vardas, Pavarde, Skyrius, Pareigos (tekstas) |
-| `AAP` | Pavadinimas (tekstas) |
+| `Darbuotojai` | PilnasVardas, Vardas, Pavarde, Imone, Skyrius, Pareigos (tekstas), Aktyvus (Taip/Ne) |
+| `AAP` | Pavadinimas (tekstas), Aktyvus (Taip/Ne), Megstama (Taip/Ne) |
 | `Isdavimai` | Title (yra), Darbuotojas (peržvalga į Darbuotojai), AAP (peržvalga į AAP), IsdavimoData (data), Kiekis (skaičius) |
 
 Puslapis stulpelius randa pagal vidinį arba rodomą pavadinimą, o `PilnasVardas` ir `Pavadinimas` gali būti ir sąrašo `Title` stulpelis.

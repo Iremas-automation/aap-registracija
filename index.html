@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AAP išdavimo žurnalas</title>
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
   <header>
@@ -34,6 +34,7 @@
     <!-- Išdavimas -->
     <section id="tab-isdavimas" class="tab split">
       <aside class="picker">
+        <select id="pick-company"><option value="">Visos įmonės</option></select>
         <input id="pick-search" type="search" placeholder="Ieškoti darbuotojo" autocomplete="off">
         <ul id="pick-list"></ul>
       </aside>
@@ -76,6 +77,7 @@
       <h2>Žurnalas</h2>
       <div class="filters">
         <label>Darbuotojas<select id="f-person"><option value="">Visi</option></select></label>
+        <label>Įmonė<select id="f-company"><option value="">Visos</option></select></label>
         <label>Skyrius<select id="f-dept"><option value="">Visi</option></select></label>
         <label>AAP<select id="f-aap"><option value="">Visos</option></select></label>
         <label>Nuo<input id="f-from" type="date"></label>
@@ -85,7 +87,7 @@
       </div>
       <p id="log-count" class="muted"></p>
       <table class="data">
-        <thead><tr><th>Data</th><th>Darbuotojas</th><th>Skyrius</th><th>Pareigos</th><th>AAP</th><th class="num">Kiekis</th><th>Išdavė</th><th></th></tr></thead>
+        <thead><tr><th>Data</th><th>Darbuotojas</th><th>Įmonė</th><th>Skyrius</th><th>Pareigos</th><th>AAP</th><th class="num">Kiekis</th><th>Išdavė</th><th></th></tr></thead>
         <tbody id="log-body"></tbody>
       </table>
     </section>
@@ -96,8 +98,10 @@
       <form id="form-person" class="grid4" autocomplete="off">
         <label>Vardas<input name="vardas" required></label>
         <label>Pavardė<input name="pavarde" required></label>
+        <label>Įmonė<input name="imone" list="dl-companies"></label>
         <label>Skyrius<input name="skyrius" list="dl-depts"></label>
         <label>Pareigos<input name="pareigos" list="dl-positions"></label>
+        <datalist id="dl-companies"></datalist>
         <datalist id="dl-depts"></datalist>
         <datalist id="dl-positions"></datalist>
         <div class="actions"><button type="submit">Pridėti</button></div>
@@ -105,7 +109,7 @@
       <h2>Darbuotojai</h2>
       <input id="people-search" type="search" placeholder="Paieška">
       <table class="data">
-        <thead><tr><th>Vardas, pavardė</th><th>Skyrius</th><th>Pareigos</th><th class="num">Išdavimų</th><th></th></tr></thead>
+        <thead><tr><th>Vardas, pavardė</th><th>Įmonė</th><th>Skyrius</th><th>Pareigos</th><th class="num">Išdavimų</th><th></th></tr></thead>
         <tbody id="people-body"></tbody>
       </table>
     </section>
@@ -127,7 +131,7 @@
   </main>
 
   <script src="vendor/msal-browser.min.js"></script>
-  <script src="config.js?v=9"></script>
-  <script src="app.js?v=9"></script>
+  <script src="config.js?v=10"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>

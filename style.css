@@ -74,7 +74,7 @@ button.del { background: none; border: 0; color: var(--muted); padding: .1rem .4
 button.del:hover { color: var(--danger); background: none; }
 
 .grid2 { display: grid; grid-template-columns: 2fr 1fr; gap: .75rem; }
-.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: .75rem; align-items: end; }
+.grid4 { display: grid; grid-template-columns: repeat(5, 1fr); gap: .75rem; align-items: end; }
 .grid4 .actions { grid-column: 1 / -1; }
 form.inline { display: flex; gap: .75rem; align-items: end; }
 form.inline label { flex: 1; max-width: 400px; }
