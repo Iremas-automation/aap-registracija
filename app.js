@@ -117,9 +117,30 @@
       } catch (e) {
         throw new Error(`Nepavyko atidaryti sąrašo „${CFG.lists[key]}“: ${e.message}`);
       }
-      state.lists[key].cols = resolveCols(cols.map((c) => ({ name: c.InternalName, displayName: c.Title })), wanted[key]);
+      const mapped = cols.map((c) => ({ name: c.InternalName, displayName: c.Title }));
+      state.lists[key].cols = resolveCols(mapped, wanted[key]);
+      if (key !== "isdavimai") state.lists[key].cols.Aktyvus = await ensureActiveColumn(key, mapped);
     }
   }
+
+  // Trinant darbuotojai ir AAP tik pažymimi neaktyviais, kad žurnalo istorija liktų.
+  async function ensureActiveColumn(key, cols) {
+    const c = cols.find((x) => x.name === "Aktyvus" || x.displayName === "Aktyvus");
+    if (c) return c.name;
+    try {
+      const f = await api(listPath(key) + "/fields", {
+        method: "POST",
+        headers: { Accept: "application/json;odata=verbose", "Content-Type": "application/json;odata=verbose" },
+        body: JSON.stringify({ __metadata: { type: "SP.Field" }, Title: "Aktyvus", FieldTypeKind: 8, DefaultValue: "1" }),
+      });
+      return (f.d && f.d.InternalName) || "Aktyvus";
+    } catch (e) {
+      console.warn("Nepavyko sukurti stulpelio Aktyvus", e);
+      return null;
+    }
+  }
+
+  const isActive = (it, col) => !col || it[col] !== false;
 
   // ---------- Datos ----------
   // SharePoint datą be laiko saugo kaip vidurnaktį svetainės laiko juostoje; rodome vietine data.
@@ -149,9 +170,10 @@
         id: String(it.Id), vardas, pavarde,
         full: f[P.PilnasVardas] || `${vardas} ${pavarde}`.trim(),
         skyrius: f[P.Skyrius] || "", pareigos: f[P.Pareigos] || "",
+        active: isActive(it, P.Aktyvus),
       };
     }).sort((a, b) => a.full.localeCompare(b.full, "lt"));
-    state.aap = aap.map((it) => ({ id: String(it.Id), name: it[A.Pavadinimas] || it.Title || "" }))
+    state.aap = aap.map((it) => ({ id: String(it.Id), name: it[A.Pavadinimas] || it.Title || "", active: isActive(it, A.Aktyvus) }))
       .sort((a, b) => a.name.localeCompare(b.name, "lt"));
     state.issues = issues.map(issueFromItem);
     // Peržvalgos stulpeliai SharePoint'e rodo Title, todėl jį užpildome, jei tuščias.
@@ -186,6 +208,8 @@
   const sortIssues = () => state.issues.sort((a, b) => b.date.localeCompare(a.date) || Number(b.id) - Number(a.id));
 
   const me = () => { const a = msalApp.getActiveAccount(); return (a && (a.name || a.username)) || ""; };
+  const activePeople = () => state.people.filter((p) => p.active);
+  const activeAap = () => state.aap.filter((a) => a.active);
   const personById = (id) => state.people.find((p) => p.id === id);
   const aapById = (id) => state.aap.find((a) => a.id === id);
   const personLabel = (p) => [p.full, p.skyrius, p.pareigos].filter(Boolean).join(" – ");
@@ -203,7 +227,7 @@
 
   function renderPeopleOptions() {
     const curP = $("f-person").value;
-    $("f-person").innerHTML = `<option value="">Visi</option>` + state.people.map((p) => `<option value="${p.id}">${esc(personLabel(p))}</option>`).join("");
+    $("f-person").innerHTML = `<option value="">Visi</option>` + state.people.map((p) => `<option value="${p.id}">${esc(personLabel(p))}${p.active ? "" : " (ištrintas)"}</option>`).join("");
     $("f-person").value = curP;
     const depts = [...new Set(state.people.map((p) => p.skyrius).filter(Boolean))].sort((a, b) => a.localeCompare(b, "lt"));
     const positions = [...new Set(state.people.map((p) => p.pareigos).filter(Boolean))].sort((a, b) => a.localeCompare(b, "lt"));
@@ -216,13 +240,13 @@
 
   function aapOptions(selected) {
     return `<option value="">– pasirinkite –</option>` +
-      state.aap.map((a) => `<option value="${a.id}"${a.id === selected ? " selected" : ""}>${esc(a.name)}</option>`).join("");
+      activeAap().map((a) => `<option value="${a.id}"${a.id === selected ? " selected" : ""}>${esc(a.name)}</option>`).join("");
   }
 
   function renderAapOptions() {
     document.querySelectorAll("#issue-lines select").forEach((s) => { const v = s.value; s.innerHTML = aapOptions(v); });
     const cur = $("f-aap").value;
-    $("f-aap").innerHTML = `<option value="">Visos</option>` + state.aap.map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join("");
+    $("f-aap").innerHTML = `<option value="">Visos</option>` + state.aap.map((a) => `<option value="${a.id}">${esc(a.name)}${a.active ? "" : " (ištrinta)"}</option>`).join("");
     $("f-aap").value = cur;
   }
 
@@ -230,19 +254,21 @@
     const q = $("people-search").value.trim().toLowerCase();
     const counts = {};
     state.issues.forEach((i) => (counts[i.personId] = (counts[i.personId] || 0) + 1));
-    const rows = state.people.filter((p) => !q || personLabel(p).toLowerCase().includes(q));
+    const rows = activePeople().filter((p) => !q || personLabel(p).toLowerCase().includes(q));
     $("people-body").innerHTML = rows.map((p) => `<tr>
         <td>${esc(p.full)}</td><td>${esc(p.skyrius)}</td><td>${esc(p.pareigos)}</td>
         <td class="num">${counts[p.id] || 0}</td>
-        <td><button class="link" data-show-person="${p.id}">Rodyti išdavimus</button></td></tr>`).join("") ||
+        <td class="row-actions"><button class="link" data-show-person="${p.id}">Rodyti išdavimus</button>
+          <button class="del" title="Ištrinti darbuotoją" data-del-person="${p.id}">✕</button></td></tr>`).join("") ||
       `<tr><td colspan="5" class="muted">Nėra darbuotojų.</td></tr>`;
   }
 
   function renderAap() {
     const totals = {};
     state.issues.forEach((i) => (totals[i.aapId] = (totals[i.aapId] || 0) + i.qty));
-    $("aap-body").innerHTML = state.aap.map((a) => `<tr><td>${esc(a.name)}</td><td class="num">${totals[a.id] || 0}</td></tr>`).join("") ||
-      `<tr><td colspan="2" class="muted">Nėra AAP.</td></tr>`;
+    $("aap-body").innerHTML = activeAap().map((a) => `<tr><td>${esc(a.name)}</td><td class="num">${totals[a.id] || 0}</td>
+        <td class="row-actions"><button class="del" title="Ištrinti AAP" data-del-aap="${a.id}">✕</button></td></tr>`).join("") ||
+      `<tr><td colspan="3" class="muted">Nėra AAP.</td></tr>`;
   }
 
   function filteredIssues() {
@@ -274,12 +300,13 @@
   }
 
   function selectedPerson() {
-    return personById(state.selectedId) || null;
+    const p = personById(state.selectedId);
+    return p && p.active ? p : null;
   }
 
   function renderPicker() {
     const q = $("pick-search").value.trim().toLowerCase();
-    const rows = state.people.filter((p) => !q || personLabel(p).toLowerCase().includes(q));
+    const rows = activePeople().filter((p) => !q || personLabel(p).toLowerCase().includes(q));
     $("pick-list").innerHTML = rows.map((p) => `<li data-pick="${p.id}" class="${p.id === state.selectedId ? "active" : ""}">
         <strong>${esc(p.full)}</strong><span>${esc([p.skyrius, p.pareigos].filter(Boolean).join(" · "))}</span></li>`).join("") ||
       `<li class="none">Nerasta. Naują darbuotoją pridėkite skiltyje „Darbuotojai“.</li>`;
@@ -345,14 +372,21 @@
     const f = new FormData(e.target);
     const vardas = f.get("vardas").trim(), pavarde = f.get("pavarde").trim();
     const full = `${vardas} ${pavarde}`;
-    if (state.people.some((p) => p.full.toLowerCase() === full.toLowerCase()) &&
-        !confirm(`Darbuotojas „${full}“ jau yra. Vis tiek pridėti?`)) return;
+    const skyrius = f.get("skyrius").trim(), pareigos = f.get("pareigos").trim();
+    const same = state.people.filter((p) => p.full.toLowerCase() === full.toLowerCase());
+    const deleted = same.find((p) => !p.active);
+    if (deleted && !same.some((p) => p.active) &&
+        confirm(`Darbuotojas „${full}“ anksčiau buvo ištrintas. Grąžinti jį į aktyvius (su ankstesne istorija)?`)) {
+      return setActive("darbuotojai", deleted, true, e.target);
+    }
+    if (same.some((p) => p.active) && !confirm(`Darbuotojas „${full}“ jau yra. Vis tiek pridėti dar vieną?`)) return;
+    if (!confirm(`Pridėti darbuotoją?\n\n${full}\nSkyrius: ${skyrius || "–"}\nPareigos: ${pareigos || "–"}`)) return;
     const P = state.lists.darbuotojai.cols;
-    const fields = { Title: full, [P.PilnasVardas]: full, [P.Vardas]: vardas, [P.Pavarde]: pavarde, [P.Skyrius]: f.get("skyrius").trim(), [P.Pareigos]: f.get("pareigos").trim() };
+    const fields = { Title: full, [P.PilnasVardas]: full, [P.Vardas]: vardas, [P.Pavarde]: pavarde, [P.Skyrius]: skyrius, [P.Pareigos]: pareigos };
     const btn = e.submitter; btn.disabled = true;
     try {
       const it = await api(itemsPath("darbuotojai"), { method: "POST", body: JSON.stringify(fields) });
-      state.people.push({ id: String(it.Id), full, vardas, pavarde, skyrius: fields[P.Skyrius], pareigos: fields[P.Pareigos] });
+      state.people.push({ id: String(it.Id), full, vardas, pavarde, skyrius, pareigos, active: true });
       state.people.sort((a, b) => a.full.localeCompare(b.full, "lt"));
       e.target.reset();
       renderAll();
@@ -365,12 +399,18 @@
   async function submitAap(e) {
     e.preventDefault();
     const name = new FormData(e.target).get("pavadinimas").trim();
-    if (state.aap.some((a) => a.name.toLowerCase() === name.toLowerCase())) return showStatus(`AAP „${name}“ jau yra sąraše.`, true);
+    const same = state.aap.filter((a) => a.name.toLowerCase() === name.toLowerCase());
+    if (same.some((a) => a.active)) return showStatus(`AAP „${name}“ jau yra sąraše.`, true);
+    if (same.length) {
+      if (confirm(`AAP „${name}“ anksčiau buvo ištrinta. Grąžinti ją į sąrašą?`)) setActive("aap", same[0], true, e.target);
+      return;
+    }
+    if (!confirm(`Pridėti AAP „${name}“?`)) return;
     const A = state.lists.aap.cols;
     const btn = e.submitter; btn.disabled = true;
     try {
       const it = await api(itemsPath("aap"), { method: "POST", body: JSON.stringify({ Title: name, [A.Pavadinimas]: name }) });
-      state.aap.push({ id: String(it.Id), name });
+      state.aap.push({ id: String(it.Id), name, active: true });
       state.aap.sort((a, b) => a.name.localeCompare(b.name, "lt"));
       e.target.reset();
       renderAll();
@@ -378,6 +418,41 @@
     } catch (err) {
       showStatus("Nepavyko pridėti: " + err.message, true);
     } finally { btn.disabled = false; }
+  }
+
+  async function setActive(key, obj, active, form) {
+    const col = state.lists[key].cols.Aktyvus;
+    if (!col) {
+      return showStatus(`Sąraše „${state.lists[key].title}“ nėra stulpelio „Aktyvus“. Pridėkite jį SharePoint'e (tipas Taip/Ne, numatytoji reikšmė Taip) ir perkraukite puslapį.`, true);
+    }
+    try {
+      await api(itemsPath(key) + `(${Number(obj.id)})`, {
+        method: "POST", headers: { "X-HTTP-Method": "MERGE", "IF-MATCH": "*" }, body: JSON.stringify({ [col]: active }),
+      });
+      obj.active = active;
+      if (!active && state.selectedId === obj.id) state.selectedId = null;
+      if (form) form.reset();
+      renderAll();
+      const label = obj.full || obj.name;
+      showStatus(active ? `Grąžinta: ${label}` : `Ištrinta: ${label}. Išdavimų istorija žurnale liko.`);
+    } catch (err) {
+      showStatus("Nepavyko: " + err.message, true);
+    }
+  }
+
+  function deletePerson(id) {
+    const p = personById(id);
+    if (!p) return;
+    const n = state.issues.filter((i) => i.personId === id).length;
+    if (!confirm(`Ištrinti darbuotoją „${p.full}“?\n\nJis dings iš sąrašų, bet jo ${n} išdavimų įrašai žurnale liks.`)) return;
+    setActive("darbuotojai", p, false);
+  }
+
+  function deleteAap(id) {
+    const a = aapById(id);
+    if (!a) return;
+    if (!confirm(`Ištrinti AAP „${a.name}“?\n\nJos nebebus galima pasirinkti išduodant, bet ankstesni išdavimai žurnale liks.`)) return;
+    setActive("aap", a, false);
   }
 
   async function deleteIssue(id) {
@@ -441,6 +516,8 @@
         switchTab("zurnalas"); renderLog();
       }
       if (t.dataset.delIssue) deleteIssue(t.dataset.delIssue);
+      if (t.dataset.delPerson) deletePerson(t.dataset.delPerson);
+      if (t.dataset.delAap) deleteAap(t.dataset.delAap);
     });
     $("issue-date").value = today();
     addIssueLine();

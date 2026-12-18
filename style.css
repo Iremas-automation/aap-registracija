@@ -120,3 +120,4 @@ label.date { max-width: 200px; }
   th:nth-child(4), td:nth-child(4) { display: none; }
 }
 [hidden] { display: none !important; }
+td.row-actions { white-space: nowrap; text-align: right; }
