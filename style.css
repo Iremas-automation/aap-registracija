@@ -27,20 +27,26 @@ h2 { font-size: 1.05rem; margin: 1.25rem 0 .6rem; }
 h3 { font-size: .95rem; margin: 1.25rem 0 .5rem; }
 #user-box { display: flex; align-items: center; gap: .75rem; color: var(--muted); }
 
-main, #login-view { max-width: 1100px; margin: 0 auto; padding: 1rem 1.25rem 3rem; }
+#login-view { max-width: 1100px; margin: 0 auto; padding: 1rem 1.25rem 3rem; }
+main { display: grid; grid-template-columns: 190px 1fr; gap: 1rem; padding: 1rem 1.25rem 3rem; align-items: start; }
+#content { min-width: 0; }
 
 #status {
-  max-width: 1100px; margin: .75rem auto 0; padding: .6rem .9rem; border-radius: 6px;
+  margin: .75rem 1.25rem 0; padding: .6rem .9rem; border-radius: 6px;
   background: var(--ok-bg); color: var(--ok-text);
 }
 #status.error { background: var(--err-bg); color: var(--danger); }
 
-#tabs { display: flex; gap: .25rem; border-bottom: 1px solid var(--line); margin-bottom: .5rem; flex-wrap: wrap; }
-#tabs button {
-  background: none; color: var(--muted); border: 0; border-bottom: 2px solid transparent;
-  border-radius: 0; padding: .55rem .9rem; font-weight: 600;
+#tabs {
+  display: flex; flex-direction: column; gap: .2rem; position: sticky; top: 1rem;
+  background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: .5rem;
 }
-#tabs button.active { color: var(--accent); border-bottom-color: var(--accent); }
+#tabs button {
+  background: none; color: var(--text); border: 0; border-radius: 6px;
+  padding: .6rem .8rem; font-weight: 600; text-align: left;
+}
+#tabs button:hover { background: #eef2f6; }
+#tabs button.active { background: var(--accent); color: #fff; }
 
 .tab { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: .5rem 1.25rem 1.25rem; }
 
@@ -86,7 +92,31 @@ table.lines select { width: 100%; }
 table.lines input[type=number] { width: 90px; text-align: right; }
 #people-search { margin-top: .25rem; width: 100%; max-width: 360px; }
 
+/* Išdavimas: darbuotojų sąrašas kairėje, informacija dešinėje */
+.tab.split { display: grid; grid-template-columns: 320px 1fr; gap: 1.25rem; padding: 1rem; }
+.picker { display: flex; flex-direction: column; gap: .5rem; border-right: 1px solid var(--line); padding-right: 1rem; }
+#pick-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; max-height: calc(100vh - 200px); }
+#pick-list li { display: flex; flex-direction: column; padding: .5rem .6rem; border-radius: 6px; cursor: pointer; border-bottom: 1px solid #eef0f3; }
+#pick-list li span { font-size: .8rem; color: var(--muted); }
+#pick-list li:hover { background: #eef5fc; }
+#pick-list li.active { background: var(--accent); }
+#pick-list li.active strong, #pick-list li.active span { color: #fff; }
+#pick-list li.none { cursor: default; color: var(--muted); font-size: .85rem; }
+.detail { min-width: 0; }
+.detail h2 { margin-top: .25rem; margin-bottom: .1rem; font-size: 1.25rem; }
+#sel-meta { margin-top: 0; }
+label.date { max-width: 200px; }
+#pick-empty { padding: 2rem 0; }
+
+@media (max-width: 900px) {
+  main { grid-template-columns: 1fr; }
+  #tabs { flex-direction: row; flex-wrap: wrap; position: static; }
+  .tab.split { grid-template-columns: 1fr; }
+  .picker { border-right: 0; padding-right: 0; }
+  #pick-list { max-height: 260px; }
+}
 @media (max-width: 700px) {
   .grid2, .grid4 { grid-template-columns: 1fr; }
   th:nth-child(4), td:nth-child(4) { display: none; }
 }
+[hidden] { display: none !important; }

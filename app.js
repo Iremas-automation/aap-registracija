@@ -15,6 +15,7 @@
     lists: {},      // key -> { title, cols: {logical: internalName} }
     people: [],     // {id, full, vardas, pavarde, skyrius, pareigos}
     aap: [],        // {id, name}
+    selectedId: null,
     issues: [],     // {id, personId, aapId, date (YYYY-MM-DD), qty, by}
   };
 
@@ -181,11 +182,14 @@
     renderPeople();
     renderAap();
     renderLog();
+    renderPicker();
     renderIssueHistory();
   }
 
   function renderPeopleOptions() {
-    $("dl-people").innerHTML = state.people.map((p) => `<option value="${esc(personLabel(p))}">`).join("");
+    const curP = $("f-person").value;
+    $("f-person").innerHTML = `<option value="">Visi</option>` + state.people.map((p) => `<option value="${p.id}">${esc(personLabel(p))}</option>`).join("");
+    $("f-person").value = curP;
     const depts = [...new Set(state.people.map((p) => p.skyrius).filter(Boolean))].sort((a, b) => a.localeCompare(b, "lt"));
     const positions = [...new Set(state.people.map((p) => p.pareigos).filter(Boolean))].sort((a, b) => a.localeCompare(b, "lt"));
     $("dl-depts").innerHTML = depts.map((d) => `<option value="${esc(d)}">`).join("");
@@ -227,11 +231,11 @@
   }
 
   function filteredIssues() {
-    const q = $("f-person").value.trim().toLowerCase();
+    const person = $("f-person").value;
     const dept = $("f-dept").value, aap = $("f-aap").value, from = $("f-from").value, to = $("f-to").value;
     return state.issues.filter((i) => {
       const p = personById(i.personId) || {};
-      if (q && !(p.full || "").toLowerCase().includes(q)) return false;
+      if (person && i.personId !== person) return false;
       if (dept && p.skyrius !== dept) return false;
       if (aap && i.aapId !== aap) return false;
       if (from && i.date < from) return false;
@@ -247,7 +251,7 @@
     $("log-body").innerHTML = rows.map((i) => {
       const p = personById(i.personId) || { full: "(ištrintas)" }, a = aapById(i.aapId) || { name: "(ištrinta)" };
       return `<tr><td>${i.date}</td>
-        <td><button class="link" data-filter-person="${esc(p.full)}">${esc(p.full)}</button></td>
+        <td><button class="link" data-filter-person="${esc(i.personId)}">${esc(p.full)}</button></td>
         <td>${esc(p.skyrius)}</td><td>${esc(p.pareigos)}</td><td>${esc(a.name)}</td>
         <td class="num">${i.qty}</td><td>${esc(i.by)}</td>
         <td><button class="del" title="Ištrinti įrašą" data-del-issue="${i.id}">✕</button></td></tr>`;
@@ -255,16 +259,25 @@
   }
 
   function selectedPerson() {
-    const v = $("issue-person").value;
-    return state.people.find((p) => personLabel(p) === v) || null;
+    return personById(state.selectedId) || null;
+  }
+
+  function renderPicker() {
+    const q = $("pick-search").value.trim().toLowerCase();
+    const rows = state.people.filter((p) => !q || personLabel(p).toLowerCase().includes(q));
+    $("pick-list").innerHTML = rows.map((p) => `<li data-pick="${p.id}" class="${p.id === state.selectedId ? "active" : ""}">
+        <strong>${esc(p.full)}</strong><span>${esc([p.skyrius, p.pareigos].filter(Boolean).join(" · "))}</span></li>`).join("") ||
+      `<li class="none">Nerasta. Naują darbuotoją pridėkite skiltyje „Darbuotojai“.</li>`;
   }
 
   function renderIssueHistory() {
     const p = selectedPerson();
-    $("issue-person-info").textContent = $("issue-person").value && !p ? "Darbuotojas nerastas. Pasirinkite iš sąrašo arba pridėkite skiltyje „Darbuotojai“." : "";
-    if (!p) { $("issue-history").hidden = true; return; }
+    $("pick-empty").hidden = !!p;
+    $("pick-detail").hidden = !p;
+    if (!p) return;
+    $("sel-name").textContent = p.full;
+    $("sel-meta").textContent = [p.skyrius, p.pareigos].filter(Boolean).join(" · ") || " ";
     const rows = state.issues.filter((i) => i.personId === p.id);
-    $("issue-history").hidden = false;
     $("issue-history-body").innerHTML = rows.map((i) => `<tr><td>${i.date}</td><td>${esc((aapById(i.aapId) || {}).name)}</td><td class="num">${i.qty}</td><td>${esc(i.by)}</td></tr>`).join("") ||
       `<tr><td colspan="4" class="muted">Dar nieko neišduota.</td></tr>`;
   }
@@ -282,7 +295,7 @@
   async function submitIssue(e) {
     e.preventDefault();
     const p = selectedPerson();
-    if (!p) return showStatus("Pasirinkite darbuotoją iš sąrašo.", true);
+    if (!p) return showStatus("Pasirinkite darbuotoją kairėje.", true);
     const date = $("issue-date").value;
     const lines = [...$("issue-lines").children].map((tr) => ({
       aapId: tr.querySelector("select").value, qty: Number(tr.querySelector("input").value),
@@ -393,7 +406,7 @@
     $("form-person").addEventListener("submit", submitPerson);
     $("form-aap").addEventListener("submit", submitAap);
     $("btn-add-line").onclick = addIssueLine;
-    $("issue-person").addEventListener("input", renderIssueHistory);
+    $("pick-search").addEventListener("input", renderPicker);
     $("people-search").addEventListener("input", renderPeople);
     ["f-person", "f-dept", "f-aap", "f-from", "f-to"].forEach((id) => $(id).addEventListener("input", renderLog));
     $("btn-clear-filters").onclick = () => {
@@ -404,10 +417,12 @@
     document.addEventListener("click", (e) => {
       const t = e.target;
       if (t.dataset.filterPerson !== undefined) { $("f-person").value = t.dataset.filterPerson; renderLog(); }
+      const li = t.closest && t.closest("[data-pick]");
+      if (li) { state.selectedId = li.dataset.pick; renderPicker(); renderIssueHistory(); }
       if (t.dataset.showPerson) {
         const p = personById(t.dataset.showPerson);
         ["f-dept", "f-aap", "f-from", "f-to"].forEach((id) => ($(id).value = ""));
-        $("f-person").value = p ? p.full : "";
+        $("f-person").value = p ? p.id : "";
         switchTab("zurnalas"); renderLog();
       }
       if (t.dataset.delIssue) deleteIssue(t.dataset.delIssue);

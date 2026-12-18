@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AAP išdavimo žurnalas</title>
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <header>
@@ -29,34 +29,34 @@
       <button data-tab="darbuotojai">Darbuotojai</button>
       <button data-tab="aap">AAP</button>
     </nav>
+    <div id="content">
 
     <!-- Išdavimas -->
-    <section id="tab-isdavimas" class="tab">
-      <h2>Naujas išdavimas</h2>
-      <form id="form-issue" autocomplete="off">
-        <div class="grid2">
-          <label>Darbuotojas
-            <input id="issue-person" list="dl-people" placeholder="Pradėkite rašyti vardą ar pavardę" required>
-            <datalist id="dl-people"></datalist>
-          </label>
-          <label>Išdavimo data
-            <input id="issue-date" type="date" required>
-          </label>
+    <section id="tab-isdavimas" class="tab split">
+      <aside class="picker">
+        <input id="pick-search" type="search" placeholder="Ieškoti darbuotojo" autocomplete="off">
+        <ul id="pick-list"></ul>
+      </aside>
+      <div class="detail">
+        <div id="pick-empty" class="muted">Pasirinkite darbuotoją kairėje.</div>
+        <div id="pick-detail" hidden>
+          <h2 id="sel-name"></h2>
+          <p id="sel-meta" class="muted"></p>
+          <form id="form-issue" autocomplete="off">
+            <label class="date">Išdavimo data
+              <input id="issue-date" type="date" required>
+            </label>
+            <table class="lines">
+              <thead><tr><th>AAP</th><th class="num">Kiekis</th><th></th></tr></thead>
+              <tbody id="issue-lines"></tbody>
+            </table>
+            <button type="button" id="btn-add-line" class="secondary">+ Pridėti AAP</button>
+            <div class="actions"><button type="submit">Išduoti</button></div>
+          </form>
+          <h3>Išduota anksčiau</h3>
+          <table class="data"><thead><tr><th>Data</th><th>AAP</th><th class="num">Kiekis</th><th>Išdavė</th></tr></thead>
+            <tbody id="issue-history-body"></tbody></table>
         </div>
-        <div id="issue-person-info" class="muted"></div>
-
-        <table class="lines">
-          <thead><tr><th>AAP</th><th class="num">Kiekis</th><th></th></tr></thead>
-          <tbody id="issue-lines"></tbody>
-        </table>
-        <button type="button" id="btn-add-line" class="secondary">+ Pridėti AAP</button>
-        <div class="actions"><button type="submit">Išduoti</button></div>
-      </form>
-
-      <div id="issue-history" hidden>
-        <h3>Šiam darbuotojui anksčiau išduota</h3>
-        <table class="data"><thead><tr><th>Data</th><th>AAP</th><th class="num">Kiekis</th><th>Išdavė</th></tr></thead>
-          <tbody id="issue-history-body"></tbody></table>
       </div>
     </section>
 
@@ -64,7 +64,7 @@
     <section id="tab-zurnalas" class="tab" hidden>
       <h2>Žurnalas</h2>
       <div class="filters">
-        <label>Darbuotojas<input id="f-person" type="search" placeholder="Vardas ar pavardė"></label>
+        <label>Darbuotojas<select id="f-person"><option value="">Visi</option></select></label>
         <label>Skyrius<select id="f-dept"><option value="">Visi</option></select></label>
         <label>AAP<select id="f-aap"><option value="">Visos</option></select></label>
         <label>Nuo<input id="f-from" type="date"></label>
@@ -112,10 +112,11 @@
         <tbody id="aap-body"></tbody>
       </table>
     </section>
+    </div>
   </main>
 
   <script src="vendor/msal-browser.min.js"></script>
-  <script src="config.js?v=3"></script>
-  <script src="app.js?v=3"></script>
+  <script src="config.js?v=4"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
