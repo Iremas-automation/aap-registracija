@@ -1,18 +1,18 @@
-/* AAP išdavimo žurnalas: SharePoint sąrašai per Microsoft Graph. */
+/* AAP išdavimo žurnalas: SharePoint sąrašai per SharePoint REST API. */
 (function () {
   "use strict";
 
   const CFG = window.AAP_CONFIG;
-  const SCOPES = ["User.Read", "Sites.ReadWrite.All"];
-  const GRAPH = "https://graph.microsoft.com/v1.0";
+  const SITE = CFG.siteUrl.replace(/\/+$/, "");
+  // Naudojami Entra ID suteikti SharePoint (delegated) leidimai.
+  const SCOPES = [new URL(SITE).origin + "/.default"];
 
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   // ---------- Būsena ----------
   const state = {
-    siteId: null,
-    lists: {},      // key -> { id, cols: {logical: internalName} }
+    lists: {},      // key -> { title, cols: {logical: internalName} }
     people: [],     // {id, full, vardas, pavarde, skyrius, pareigos}
     aap: [],        // {id, name}
     issues: [],     // {id, personId, aapId, date (YYYY-MM-DD), qty, by}
@@ -52,17 +52,26 @@
     }
   }
 
-  // ---------- Graph ----------
-  async function graph(path, options = {}) {
+  // ---------- SharePoint REST ----------
+  async function api(path, options = {}) {
     const token = await getToken();
-    const url = path.startsWith("http") ? path : GRAPH + path;
+    const url = path.startsWith("http") ? path : SITE + "/_api" + path;
     const res = await fetch(url, {
       ...options,
-      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json", ...(options.headers || {}) },
+      headers: {
+        Authorization: "Bearer " + token,
+        Accept: "application/json;odata=nometadata",
+        "Content-Type": "application/json;odata=nometadata",
+        ...(options.headers || {}),
+      },
     });
     if (res.status === 204) return null;
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error((body.error && body.error.message) || "Graph klaida " + res.status);
+    const text = await res.text();
+    const body = text ? JSON.parse(text) : {};
+    if (!res.ok) {
+      const m = body["odata.error"] && body["odata.error"].message;
+      throw new Error((m && (m.value || m)) || "SharePoint klaida " + res.status);
+    }
     return body;
   }
 
@@ -70,9 +79,9 @@
     const out = [];
     let next = path;
     while (next) {
-      const r = await graph(next);
+      const r = await api(next);
       out.push(...r.value);
-      next = r["@odata.nextLink"];
+      next = r["odata.nextLink"];
     }
     return out;
   }
@@ -90,25 +99,26 @@
     return map;
   }
 
+  const listPath = (key) => `/web/lists/getbytitle('${encodeURIComponent(state.lists[key].title.replace(/'/g, "''"))}')`;
+  const itemsPath = (key) => listPath(key) + "/items";
+
   async function setupSite() {
-    const site = await graph(`/sites/${CFG.siteHostname}:${CFG.sitePath}`);
-    state.siteId = site.id;
-    const lists = await getAll(`/sites/${site.id}/lists?$select=id,name,displayName`);
     const wanted = {
       darbuotojai: { PilnasVardas: "Title", Vardas: null, Pavarde: null, Skyrius: null, Pareigos: null },
       aap: { Pavadinimas: "Title" },
       isdavimai: { Title: null, Darbuotojas: null, AAP: null, IsdavimoData: null, Kiekis: null },
     };
     for (const key of Object.keys(wanted)) {
-      const name = CFG.lists[key];
-      const l = lists.find((x) => x.displayName === name || x.name === name);
-      if (!l) throw new Error(`SharePoint svetainėje nerastas sąrašas „${name}“.`);
-      const cols = await getAll(`/sites/${site.id}/lists/${l.id}/columns?$select=name,displayName`);
-      state.lists[key] = { id: l.id, cols: resolveCols(cols, wanted[key]) };
+      state.lists[key] = { title: CFG.lists[key] };
+      let cols;
+      try {
+        cols = await getAll(listPath(key) + "/fields?$filter=Hidden eq false&$select=InternalName,Title");
+      } catch (e) {
+        throw new Error(`Nepavyko atidaryti sąrašo „${CFG.lists[key]}“: ${e.message}`);
+      }
+      state.lists[key].cols = resolveCols(cols.map((c) => ({ name: c.InternalName, displayName: c.Title })), wanted[key]);
     }
   }
-
-  const itemsPath = (key) => `/sites/${state.siteId}/lists/${state.lists[key].id}/items`;
 
   // ---------- Datos ----------
   // SharePoint datą be laiko saugo kaip vidurnaktį svetainės laiko juostoje; rodome vietine data.
@@ -127,38 +137,39 @@
   async function loadAll() {
     const P = state.lists.darbuotojai.cols, A = state.lists.aap.cols, I = state.lists.isdavimai.cols;
     const [people, aap, issues] = await Promise.all([
-      getAll(itemsPath("darbuotojai") + "?$expand=fields&$top=999"),
-      getAll(itemsPath("aap") + "?$expand=fields&$top=999"),
-      getAll(itemsPath("isdavimai") + "?$expand=fields&$top=999"),
+      getAll(itemsPath("darbuotojai") + "?$top=5000"),
+      getAll(itemsPath("aap") + "?$top=5000"),
+      getAll(itemsPath("isdavimai") + "?$select=*,Author/Title&$expand=Author&$top=5000"),
     ]);
     state.people = people.map((it) => {
-      const f = it.fields;
+      const f = it;
       const vardas = f[P.Vardas] || "", pavarde = f[P.Pavarde] || "";
       return {
-        id: String(it.id), vardas, pavarde,
+        id: String(it.Id), vardas, pavarde,
         full: f[P.PilnasVardas] || `${vardas} ${pavarde}`.trim(),
         skyrius: f[P.Skyrius] || "", pareigos: f[P.Pareigos] || "",
       };
     }).sort((a, b) => a.full.localeCompare(b.full, "lt"));
-    state.aap = aap.map((it) => ({ id: String(it.id), name: it.fields[A.Pavadinimas] || "" }))
+    state.aap = aap.map((it) => ({ id: String(it.Id), name: it[A.Pavadinimas] || "" }))
       .sort((a, b) => a.name.localeCompare(b.name, "lt"));
     state.issues = issues.map(issueFromItem);
     sortIssues();
   }
 
   function issueFromItem(it) {
-    const I = state.lists.isdavimai.cols, f = it.fields;
+    const I = state.lists.isdavimai.cols, f = it;
     return {
-      id: String(it.id),
-      personId: String(f[I.Darbuotojas + "LookupId"] ?? ""),
-      aapId: String(f[I.AAP + "LookupId"] ?? ""),
+      id: String(it.Id),
+      personId: String(f[I.Darbuotojas + "Id"] ?? ""),
+      aapId: String(f[I.AAP + "Id"] ?? ""),
       date: toLocalYmd(f[I.IsdavimoData]),
       qty: Number(f[I.Kiekis] ?? 0),
-      by: (it.createdBy && it.createdBy.user && it.createdBy.user.displayName) || "",
+      by: (it.Author && it.Author.Title) || "",
     };
   }
   const sortIssues = () => state.issues.sort((a, b) => b.date.localeCompare(a.date) || Number(b.id) - Number(a.id));
 
+  const me = () => { const a = msalApp.getActiveAccount(); return (a && (a.name || a.username)) || ""; };
   const personById = (id) => state.people.find((p) => p.id === id);
   const aapById = (id) => state.aap.find((a) => a.id === id);
   const personLabel = (p) => [p.full, p.skyrius, p.pareigos].filter(Boolean).join(" – ");
@@ -284,15 +295,13 @@
       for (const l of lines) {
         const fields = {
           [I.Title]: `${p.full} – ${aapById(l.aapId).name}`,
-          [I.Darbuotojas + "LookupId"]: p.id,
-          [I.AAP + "LookupId"]: l.aapId,
+          [I.Darbuotojas + "Id"]: Number(p.id),
+          [I.AAP + "Id"]: Number(l.aapId),
           [I.IsdavimoData]: ymdToIso(date),
           [I.Kiekis]: l.qty,
         };
-        const it = await graph(itemsPath("isdavimai"), { method: "POST", body: JSON.stringify({ fields }) });
-        const rec = issueFromItem(it);
-        if (!rec.personId) Object.assign(rec, { personId: p.id, aapId: l.aapId, date, qty: l.qty });
-        state.issues.push(rec);
+        const it = await api(itemsPath("isdavimai"), { method: "POST", body: JSON.stringify(fields) });
+        state.issues.push({ id: String(it.Id), personId: p.id, aapId: l.aapId, date, qty: l.qty, by: me() });
       }
       sortIssues();
       $("issue-lines").innerHTML = ""; addIssueLine();
@@ -314,8 +323,8 @@
     const fields = { [P.PilnasVardas]: full, [P.Vardas]: vardas, [P.Pavarde]: pavarde, [P.Skyrius]: f.get("skyrius").trim(), [P.Pareigos]: f.get("pareigos").trim() };
     const btn = e.submitter; btn.disabled = true;
     try {
-      const it = await graph(itemsPath("darbuotojai"), { method: "POST", body: JSON.stringify({ fields }) });
-      state.people.push({ id: String(it.id), full, vardas, pavarde, skyrius: fields[P.Skyrius], pareigos: fields[P.Pareigos] });
+      const it = await api(itemsPath("darbuotojai"), { method: "POST", body: JSON.stringify(fields) });
+      state.people.push({ id: String(it.Id), full, vardas, pavarde, skyrius: fields[P.Skyrius], pareigos: fields[P.Pareigos] });
       state.people.sort((a, b) => a.full.localeCompare(b.full, "lt"));
       e.target.reset();
       renderAll();
@@ -332,8 +341,8 @@
     const A = state.lists.aap.cols;
     const btn = e.submitter; btn.disabled = true;
     try {
-      const it = await graph(itemsPath("aap"), { method: "POST", body: JSON.stringify({ fields: { [A.Pavadinimas]: name } }) });
-      state.aap.push({ id: String(it.id), name });
+      const it = await api(itemsPath("aap"), { method: "POST", body: JSON.stringify({ [A.Pavadinimas]: name }) });
+      state.aap.push({ id: String(it.Id), name });
       state.aap.sort((a, b) => a.name.localeCompare(b.name, "lt"));
       e.target.reset();
       renderAll();
@@ -349,7 +358,7 @@
     const p = personById(i.personId) || {}, a = aapById(i.aapId) || {};
     if (!confirm(`Ištrinti įrašą: ${i.date}, ${p.full}, ${a.name}, ${i.qty} vnt.?`)) return;
     try {
-      await graph(itemsPath("isdavimai") + "/" + id, { method: "DELETE" });
+      await api(itemsPath("isdavimai") + `(${Number(id)})`, { method: "POST", headers: { "X-HTTP-Method": "DELETE", "IF-MATCH": "*" } });
       state.issues = state.issues.filter((x) => x.id !== id);
       renderAll();
       showStatus("Įrašas ištrintas.");

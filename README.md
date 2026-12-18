@@ -1,6 +1,6 @@
 # AAP išdavimo žurnalas
 
-Paprastas web puslapis sandėliui: subrangovų darbuotojams išduodamų asmeninių apsaugos priemonių (AAP) registravimas. Duomenys saugomi SharePoint sąrašuose, puslapis prie jų jungiasi per Microsoft Graph su prisijungusio vartotojo Microsoft 365 paskyra.
+Paprastas web puslapis sandėliui: subrangovų darbuotojams išduodamų asmeninių apsaugos priemonių (AAP) registravimas. Duomenys saugomi SharePoint sąrašuose, puslapis prie jų jungiasi per SharePoint REST API su prisijungusio vartotojo Microsoft 365 paskyra.
 
 Galimybės:
 
@@ -31,13 +31,13 @@ Tai daro vartotojas su teise registruoti programėles (dažnai IT administratori
 2. Name: `AAP zurnalas`. Supported account types: **Accounts in this organizational directory only**.
 3. Redirect URI: platforma **Single-page application (SPA)**, adresas – tikslus puslapio adresas, pvz. `https://iremas-automation.github.io/aap-registracija/` (galima pridėti ir `http://localhost:8080/` bandymams).
 4. Sukūrus nusikopijuokite **Application (client) ID** ir **Directory (tenant) ID**.
-5. **API permissions → Add a permission → Microsoft Graph → Delegated**: `User.Read`, `Sites.ReadWrite.All`. Rekomenduojama paspausti **Grant admin consent**, kad vartotojų neklaustų sutikimo.
+5. **API permissions → Add a permission → SharePoint → Delegated**: `AllSites.Write` (arba `AllSites.Manage`). Rekomenduojama paspausti **Grant admin consent**, kad vartotojų neklaustų sutikimo. Puslapis prašo `https://<tenant>.sharepoint.com/.default`, t.y. visų programėlei suteiktų SharePoint leidimų.
 
 Puslapis veikia prisijungusio vartotojo teisėmis: sandėlio darbuotojai turi turėti redagavimo teises SharePoint svetainėje.
 
 ## 3. Nustatymai
 
-Atnaujinkite `config.js`: `clientId`, `tenantId`, `siteHostname`, `sitePath` (pvz. svetainei `https://imone.sharepoint.com/sites/Sandelis` – `imone.sharepoint.com` ir `/sites/Sandelis`).
+`config.js`: `clientId`, `tenantId` ir `siteUrl` (svetainės adresas, pvz. `https://achemosgrupelt.sharepoint.com/sites/IremasSandelis`).
 
 ## 4. Paskelbimas
 

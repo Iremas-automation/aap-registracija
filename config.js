@@ -6,10 +6,8 @@ window.AAP_CONFIG = {
   // Entra ID „Directory (tenant) ID“
   tenantId: "f300c84f-87f0-4d9e-8284-1e36dbe06fbe",
 
-  // SharePoint svetainė, kurioje yra sąrašai.
-  // Pvz. jei svetainės adresas https://imone.sharepoint.com/sites/Sandelis :
-  siteHostname: "imone.sharepoint.com",
-  sitePath: "/sites/Sandelis",
+  // SharePoint svetainė, kurioje yra sąrašai
+  siteUrl: "https://achemosgrupelt.sharepoint.com/sites/IremasSandelis",
 
   // Sąrašų pavadinimai SharePoint'e
   lists: {
