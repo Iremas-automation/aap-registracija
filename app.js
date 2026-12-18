@@ -105,8 +105,8 @@
 
   async function setupSite() {
     const wanted = {
-      darbuotojai: { PilnasVardas: "Title", Vardas: null, Pavarde: null, Skyrius: null, Pareigos: null },
-      aap: { Pavadinimas: "Title" },
+      darbuotojai: { Title: null, PilnasVardas: "Title", Vardas: null, Pavarde: null, Skyrius: null, Pareigos: null },
+      aap: { Title: null, Pavadinimas: "Title" },
       isdavimai: { Title: null, Darbuotojas: null, AAP: null, IsdavimoData: null, Kiekis: null },
     };
     for (const key of Object.keys(wanted)) {
@@ -151,10 +151,25 @@
         skyrius: f[P.Skyrius] || "", pareigos: f[P.Pareigos] || "",
       };
     }).sort((a, b) => a.full.localeCompare(b.full, "lt"));
-    state.aap = aap.map((it) => ({ id: String(it.Id), name: it[A.Pavadinimas] || "" }))
+    state.aap = aap.map((it) => ({ id: String(it.Id), name: it[A.Pavadinimas] || it.Title || "" }))
       .sort((a, b) => a.name.localeCompare(b.name, "lt"));
     state.issues = issues.map(issueFromItem);
+    // Peržvalgos stulpeliai SharePoint'e rodo Title, todėl jį užpildome, jei tuščias.
+    fillTitles("darbuotojai", people, P.PilnasVardas, (it) => it[P.PilnasVardas] || `${it[P.Vardas] || ""} ${it[P.Pavarde] || ""}`.trim());
+    fillTitles("aap", aap, A.Pavadinimas, (it) => it[A.Pavadinimas]);
     sortIssues();
+  }
+
+  function fillTitles(key, items, nameCol, getName) {
+    if (nameCol === "Title") return;
+    for (const it of items) {
+      const name = getName(it);
+      if (name && it.Title !== name) {
+        api(itemsPath(key) + `(${Number(it.Id)})`, {
+          method: "POST", headers: { "X-HTTP-Method": "MERGE", "IF-MATCH": "*" }, body: JSON.stringify({ Title: name }),
+        }).catch((e) => console.warn("Title atnaujinti nepavyko", e));
+      }
+    }
   }
 
   function issueFromItem(it) {
@@ -333,7 +348,7 @@
     if (state.people.some((p) => p.full.toLowerCase() === full.toLowerCase()) &&
         !confirm(`Darbuotojas „${full}“ jau yra. Vis tiek pridėti?`)) return;
     const P = state.lists.darbuotojai.cols;
-    const fields = { [P.PilnasVardas]: full, [P.Vardas]: vardas, [P.Pavarde]: pavarde, [P.Skyrius]: f.get("skyrius").trim(), [P.Pareigos]: f.get("pareigos").trim() };
+    const fields = { Title: full, [P.PilnasVardas]: full, [P.Vardas]: vardas, [P.Pavarde]: pavarde, [P.Skyrius]: f.get("skyrius").trim(), [P.Pareigos]: f.get("pareigos").trim() };
     const btn = e.submitter; btn.disabled = true;
     try {
       const it = await api(itemsPath("darbuotojai"), { method: "POST", body: JSON.stringify(fields) });
@@ -354,7 +369,7 @@
     const A = state.lists.aap.cols;
     const btn = e.submitter; btn.disabled = true;
     try {
-      const it = await api(itemsPath("aap"), { method: "POST", body: JSON.stringify({ [A.Pavadinimas]: name }) });
+      const it = await api(itemsPath("aap"), { method: "POST", body: JSON.stringify({ Title: name, [A.Pavadinimas]: name }) });
       state.aap.push({ id: String(it.Id), name });
       state.aap.sort((a, b) => a.name.localeCompare(b.name, "lt"));
       e.target.reset();
