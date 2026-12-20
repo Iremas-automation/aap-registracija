@@ -74,7 +74,7 @@ button.del { background: none; border: 0; color: var(--muted); padding: .1rem .4
 button.del:hover { color: var(--danger); background: none; }
 
 .grid2 { display: grid; grid-template-columns: 2fr 1fr; gap: .75rem; }
-.grid4 { display: grid; grid-template-columns: repeat(5, 1fr); gap: .75rem; align-items: end; }
+.grid4 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .75rem; align-items: end; }
 .grid4 .actions { grid-column: 1 / -1; }
 form.inline { display: flex; gap: .75rem; align-items: end; }
 form.inline label { flex: 1; max-width: 400px; }
@@ -118,10 +118,7 @@ label.date { max-width: 200px; }
   .picker { border-right: 0; padding-right: 0; }
   #pick-list { max-height: 260px; }
 }
-@media (max-width: 700px) {
-  .grid2, .grid4 { grid-template-columns: 1fr; }
-  th:nth-child(4), td:nth-child(4) { display: none; }
-}
+
 [hidden] { display: none !important; }
 td.row-actions { white-space: nowrap; text-align: right; }
 
@@ -145,7 +142,9 @@ button.step { width: 32px; height: 32px; padding: 0; font-size: 1.1rem; line-hei
 button.step:hover:not(:disabled) { background: var(--accent-soft); }
 .issue-bar { display: flex; align-items: center; gap: .6rem; margin-top: .9rem; padding: .6rem .7rem; background: #f8fafc; border: 1px solid var(--line); border-radius: 8px; }
 .issue-bar #cart-summary { flex: 1; }
+.history { min-width: 0; overflow-x: auto; }
 .history table { margin-top: 0; }
+.grid4 input { width: 100%; }
 @media (max-width: 1200px) { .issue-cols { grid-template-columns: 1fr; } }
 .history td:first-child, #log-body td:first-child { white-space: nowrap; }
 
@@ -205,3 +204,78 @@ th { text-transform: uppercase; letter-spacing: .06em; font-size: .7rem; }
 .people-tools { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
 label.check { flex-direction: row; align-items: center; gap: .4rem; font-size: .9rem; color: var(--text); cursor: pointer; }
 tr.inactive td { color: var(--muted); }
+
+/* ---------- Telefonai ir planšetės ---------- */
+@media (max-width: 900px) {
+  header { flex-wrap: wrap; gap: .5rem .75rem; padding: .6rem .9rem; }
+  header h1 { font-size: 1.05rem; flex-wrap: wrap; }
+  #user-box { flex-wrap: wrap; gap: .4rem; margin-left: auto; }
+  main { padding: .6rem .6rem 2rem; gap: .6rem; }
+  #status { margin: .6rem .6rem 0; }
+  #tabs { position: sticky; top: 0; z-index: 20; flex-wrap: nowrap; overflow-x: auto; gap: .2rem; padding: .3rem; border-radius: 0; margin: 0 -.6rem; }
+  #tabs button { flex: 1 0 auto; text-align: center; padding: .6rem .7rem; border-left: 0; border-bottom: 3px solid transparent; }
+  #tabs button.active { border-left-color: transparent; border-bottom-color: var(--accent); }
+  .tab { padding: .25rem .8rem .9rem; }
+  .tab.split { padding: .8rem; gap: .8rem; }
+  .picker { border-bottom: 1px solid var(--line); padding-bottom: .6rem; }
+  #pick-detail { scroll-margin-top: 3.5rem; }
+  .issue-cols { gap: .5rem; }
+  .issue-bar { position: sticky; bottom: 0; z-index: 5; box-shadow: 0 -4px 12px rgba(12,34,54,.08); }
+}
+@media (max-width: 700px) {
+  /* 16px šriftas, kad iPhone nepriartintų įvedant */
+  input, select { font-size: 16px; }
+  header h1 .eyebrow, header h1 .sep { display: none; }
+  #user-name { display: none; }
+  #user-box button { padding: .35rem .6rem; font-size: .85rem; }
+  .grid2, .grid4 { grid-template-columns: 1fr; }
+  form.inline { flex-direction: column; align-items: stretch; }
+  form.inline label { max-width: none; }
+  .filters { display: grid; grid-template-columns: 1fr 1fr; }
+  .filters label { min-width: 0; }
+  .filters label:first-child { grid-column: 1 / -1; }
+  .filters input, .filters select { width: 100%; }
+  #people-search { max-width: none; }
+
+  .sel-head { flex-direction: column; gap: .4rem; }
+  .sel-head label.date { width: 100%; }
+  .sel-head label.date input { flex: 1; }
+  .detail h2 { font-size: 1.25rem; }
+  #aap-grid { grid-template-columns: 1fr 1fr; }
+  .aap-tile { min-height: 0; padding: .5rem; }
+  .aap-name { font-size: .9rem; }
+  .qty { justify-content: space-between; }
+  .qty input { flex: 1; width: 0; }
+  button.step { width: 38px; height: 38px; }
+  .issue-bar { flex-wrap: wrap; }
+  .issue-bar #cart-summary { flex-basis: 100%; }
+  .issue-bar button { flex: 1; padding: .6rem; }
+  .history td, .history th { padding: .35rem .3rem; font-size: .85rem; }
+  .history th:nth-child(4), .history td:nth-child(4) { display: none; }
+
+  /* Lentelės kaip kortelės */
+  table.cards thead { display: none; }
+  table.cards, table.cards tbody { display: block; }
+  table.cards tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .4rem; padding: .55rem .2rem; border-bottom: 1px solid var(--line); }
+  table.cards td { border: 0; padding: 0; }
+  table.cards td[colspan] { flex-basis: 100%; }
+  table.cards .c-meta { font-size: .8rem; color: var(--muted); white-space: nowrap; }
+  table.cards .c-meta:empty { display: none; }
+  table.cards .c-meta + .c-meta:not(:empty)::before { content: "· "; }
+
+  .log-table .c-date { order: 1; font-size: .8rem; color: var(--muted); flex: 1; }
+  .log-table .c-qty { order: 2; font-weight: 700; }
+  .log-table .c-qty::before { content: "× "; color: var(--muted); font-weight: 400; }
+  .log-table .c-aap { order: 3; flex-basis: 100%; font-weight: 600; }
+  .log-table .c-person { order: 4; flex-basis: 100%; }
+  .log-table .c-meta { order: 5; }
+  .log-table .c-by { order: 6; flex-basis: 100%; font-size: .8rem; color: var(--muted); }
+  .log-table .c-by:not(:empty)::before { content: "Išdavė: "; }
+
+  .people-table .c-name { order: 0; flex: 1 1 55%; font-weight: 600; }
+  .people-table .row-actions { order: 1; }
+  .people-table .c-meta { order: 2; }
+  .people-table .c-count { order: 3; flex-basis: 100%; text-align: left; font-size: .8rem; color: var(--muted); }
+  .people-table .c-count::before { content: "Išdavimų: "; }
+  .people-table .row-actions .del { padding: .2rem .6rem; font-size: 1rem; }
+}
