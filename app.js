@@ -284,11 +284,11 @@
     $("people-deleted-count").textContent = nDel;
     const rows = (showDel ? state.people : activePeople()).filter((p) => !q || personLabel(p).toLowerCase().includes(q));
     $("people-body").innerHTML = rows.map((p) => !p.active ? `<tr class="inactive">
-        <td>${esc(p.full)} <span class="muted">(ištrintas)</span></td><td>${esc(p.imone)}</td><td>${esc(p.skyrius)}</td><td>${esc(p.pareigos)}</td>
-        <td class="num">${counts[p.id] || 0}</td>
+        <td class="c-name">${esc(p.full)} <span class="muted">(ištrintas)</span></td><td class="c-meta">${esc(p.imone)}</td><td class="c-meta">${esc(p.skyrius)}</td><td class="c-meta">${esc(p.pareigos)}</td>
+        <td class="num c-count">${counts[p.id] || 0}</td>
         <td class="row-actions"><button class="link" data-restore-person="${p.id}">Grąžinti</button></td></tr>` : `<tr>
-        <td>${esc(p.full)}</td><td>${esc(p.imone)}</td><td>${esc(p.skyrius)}</td><td>${esc(p.pareigos)}</td>
-        <td class="num">${counts[p.id] || 0}</td>
+        <td class="c-name">${esc(p.full)}</td><td class="c-meta">${esc(p.imone)}</td><td class="c-meta">${esc(p.skyrius)}</td><td class="c-meta">${esc(p.pareigos)}</td>
+        <td class="num c-count">${counts[p.id] || 0}</td>
         <td class="row-actions"><button class="link" data-show-person="${p.id}">Rodyti išdavimus</button>
           <button class="del" title="Ištrinti darbuotoją" data-del-person="${p.id}">✕</button></td></tr>`).join("") ||
       `<tr><td colspan="6" class="muted">Nėra darbuotojų.</td></tr>`;
@@ -325,10 +325,10 @@
     $("log-count").textContent = `Įrašų: ${rows.length}, vienetų: ${totalQty}`;
     $("log-body").innerHTML = rows.map((i) => {
       const p = personById(i.personId) || { full: "(ištrintas)" }, a = aapById(i.aapId) || { name: "(ištrinta)" };
-      return `<tr><td>${i.date}</td>
-        <td><button class="link" data-filter-person="${esc(i.personId)}">${esc(p.full)}</button></td>
-        <td>${esc(p.imone)}</td><td>${esc(p.skyrius)}</td><td>${esc(p.pareigos)}</td><td>${esc(a.name)}</td>
-        <td class="num">${i.qty}</td><td>${esc(i.by)}</td></tr>`;
+      return `<tr><td class="c-date">${i.date}</td>
+        <td class="c-person"><button class="link" data-filter-person="${esc(i.personId)}">${esc(p.full)}</button></td>
+        <td class="c-meta">${esc(p.imone)}</td><td class="c-meta">${esc(p.skyrius)}</td><td class="c-meta">${esc(p.pareigos)}</td><td class="c-aap">${esc(a.name)}</td>
+        <td class="num c-qty">${i.qty}</td><td class="c-by">${esc(i.by)}</td></tr>`;
     }).join("") || `<tr><td colspan="8" class="muted">Įrašų nerasta.</td></tr>`;
   }
 
@@ -615,7 +615,11 @@
       const t = e.target;
       if (t.dataset.filterPerson !== undefined) { $("f-person").value = t.dataset.filterPerson; renderLog(); }
       const li = t.closest && t.closest("[data-pick]");
-      if (li) { state.selectedId = li.dataset.pick; state.cart = {}; state.extra.clear(); renderPicker(); renderIssueHistory(); renderCart(); }
+      if (li) {
+        state.selectedId = li.dataset.pick; state.cart = {}; state.extra.clear(); renderPicker(); renderIssueHistory(); renderCart();
+        // Telefone sąrašas yra virš formos, todėl nuslenkame prie pasirinkto darbuotojo.
+        if (matchMedia("(max-width: 900px)").matches) $("pick-detail").scrollIntoView({ behavior: "smooth", block: "start" });
+      }
       if (t.dataset.fav) toggleFav(t.dataset.fav);
       else if (t.dataset.step) setQty(t.dataset.id, (state.cart[t.dataset.id] || 0) + Number(t.dataset.step));
       else if (t.closest && t.closest("[data-tile]") && !t.closest(".qty") && !t.closest(".star")) {

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AAP išdavimo žurnalas</title>
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
   <header>
@@ -87,7 +87,7 @@
         <button type="button" id="btn-export" class="secondary">Eksportuoti CSV</button>
       </div>
       <p id="log-count" class="muted"></p>
-      <table class="data">
+      <table class="data cards log-table">
         <thead><tr><th>Data</th><th>Darbuotojas</th><th>Įmonė</th><th>Skyrius</th><th>Pareigos</th><th>AAP</th><th class="num">Kiekis</th><th>Išdavė</th></tr></thead>
         <tbody id="log-body"></tbody>
       </table>
@@ -112,7 +112,7 @@
         <input id="people-search" type="search" placeholder="Paieška">
         <label class="check"><input type="checkbox" id="people-show-deleted"> Rodyti ištrintus (<span id="people-deleted-count">0</span>)</label>
       </div>
-      <table class="data">
+      <table class="data cards people-table">
         <thead><tr><th>Vardas, pavardė</th><th>Įmonė</th><th>Skyrius</th><th>Pareigos</th><th class="num">Išdavimų</th><th></th></tr></thead>
         <tbody id="people-body"></tbody>
       </table>
@@ -135,7 +135,7 @@
   </main>
 
   <script src="vendor/msal-browser.min.js"></script>
-  <script src="config.js?v=12"></script>
-  <script src="app.js?v=12"></script>
+  <script src="config.js?v=13"></script>
+  <script src="app.js?v=13"></script>
 </body>
 </html>
